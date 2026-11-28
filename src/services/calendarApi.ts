@@ -1,8 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
+import { API_URL } from '../api/config';
 
 const INSTALLATION_ID_KEY = 'lumogo.installationId';
-const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://127.0.0.1:8080').replace(/\/$/, '');
 
 export type BusyPeriod = {
   end: string;

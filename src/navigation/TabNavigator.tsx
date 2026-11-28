@@ -1,5 +1,9 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSession } from '../session/SessionContext';
+import type { RootStackParamList } from './AppNavigator';
+import { Platform, StyleSheet, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,11 +34,20 @@ const TAB_ICONS: Record<Exclude<keyof TabParamList, 'Add'>, { active: IoniconNam
 
 const Tab = createBottomTabNavigator<TabParamList>();
 
-export const TAB_BAR_HEIGHT = 68;
-export const TAB_BAR_MIN_BOTTOM_OFFSET = 12;
+export const TAB_BAR_HEIGHT = 64;
+export const TAB_BAR_MIN_BOTTOM_OFFSET = Platform.OS === 'android' ? 20 : 12;
+const ANDROID_SYSTEM_BAR_GAP = 8;
 
 export default function TabNavigator() {
   const insets = useSafeAreaInsets();
+  const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { user, isRestoring } = useSession();
+
+  useEffect(() => {
+    if (!isRestoring && !user) {
+      rootNavigation.reset({ index: 0, routes: [{ name: 'Authentication' }] });
+    }
+  }, [isRestoring, user, rootNavigation]);
 
   return (
     <Tab.Navigator
@@ -50,7 +63,10 @@ export default function TabNavigator() {
           borderColor: '#E5E5E5',
           borderRadius: 34,
           borderWidth: 1,
-          bottom: Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_OFFSET),
+          bottom: Math.max(
+            insets.bottom + (Platform.OS === 'android' ? ANDROID_SYSTEM_BAR_GAP : 0),
+            TAB_BAR_MIN_BOTTOM_OFFSET,
+          ),
           elevation: 24,
           height: TAB_BAR_HEIGHT,
           marginHorizontal: 28,

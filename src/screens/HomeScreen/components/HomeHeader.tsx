@@ -10,7 +10,7 @@ type HomeHeaderProps = {
 };
 
 export function HomeHeader({ data, onAvatarPress }: HomeHeaderProps) {
-  const locationLabel = `${data.location.city}, ${data.location.region}`;
+  const locationLabel = [data.location.city, data.location.region].filter(Boolean).join(', ');
   const streakLabel = data.currentStreakDays === 0
     ? 'Start your streak today'
     : `${data.currentStreakDays} day streak`;

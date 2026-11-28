@@ -2,19 +2,19 @@ import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
-  Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { ApiError, errorMessage } from '../api/client';
+import { t } from '../i18n';
 import { authApi } from '../services/authApi';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { colors } from '../theme/colors';
@@ -48,11 +48,14 @@ export default function ChangePasswordScreen({ navigation }: Props) {
     if (!canSave || !user) return;
     setSaving(true);
     try {
-      await authApi.changePassword(user.email, currentPassword, newPassword);
+      await authApi.changePassword(currentPassword, newPassword);
       showToast('Password changed successfully.', 'success');
       navigation.goBack();
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Failed to change password.', 'error');
+      const message = error instanceof ApiError && error.code === 'VALIDATION_ERROR'
+        ? t('errors.CURRENT_PASSWORD_INCORRECT')
+        : errorMessage(error);
+      showToast(message, 'error');
     } finally {
       setSaving(false);
     }
@@ -60,10 +63,14 @@ export default function ChangePasswordScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.screen}
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={styles.screen}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
         >
           <View style={styles.header}>
             <Pressable
@@ -79,7 +86,7 @@ export default function ChangePasswordScreen({ navigation }: Props) {
             <View style={styles.backButton} />
           </View>
 
-          <View style={[styles.form, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.form}>
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Current password</Text>
               <View style={styles.passwordRow}>
@@ -186,25 +193,25 @@ export default function ChangePasswordScreen({ navigation }: Props) {
               )}
             </View>
 
-            <View style={styles.spacer} />
-
-            <Pressable
-              accessibilityRole="button"
-              disabled={!canSave}
-              onPress={() => void handleSave()}
-              style={({ pressed }) => [
-                styles.saveButton,
-                !canSave && styles.saveButtonDisabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.saveButtonText}>
-                {saving ? 'Saving...' : 'Change password'}
-              </Text>
-            </Pressable>
           </View>
-        </KeyboardAvoidingView>
-      </TouchableWithoutFeedback>
+        </ScrollView>
+        <View style={[styles.actionDock, { paddingBottom: insets.bottom + 12 }]}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!canSave}
+            onPress={() => void handleSave()}
+            style={({ pressed }) => [
+              styles.saveButton,
+              !canSave && styles.saveButtonDisabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.saveButtonText}>
+              {saving ? 'Saving...' : 'Change password'}
+            </Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -216,6 +223,9 @@ const styles = StyleSheet.create({
   },
   screen: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
   },
   header: {
     alignItems: 'center',
@@ -236,8 +246,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   form: {
-    flex: 1,
     gap: 20,
+    paddingBottom: 24,
     paddingHorizontal: 28,
     paddingTop: 12,
   },
@@ -283,8 +293,12 @@ const styles = StyleSheet.create({
     marginLeft: 4,
     marginTop: -2,
   },
-  spacer: {
-    flex: 1,
+  actionDock: {
+    backgroundColor: colors.backgroundPrimary,
+    borderTopColor: '#ECECEC',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 28,
+    paddingTop: 12,
   },
   saveButton: {
     alignItems: 'center',

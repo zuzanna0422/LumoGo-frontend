@@ -12,17 +12,28 @@ import {
 } from 'react-native';
 
 type Props = {
+  menuPlacement?: 'bottom' | 'top';
   onChange: (value: string) => void;
   options: string[];
   placeholder: string;
   value?: string;
 };
 
-export default function Dropdown({ onChange, options, placeholder, value }: Props) {
+export default function Dropdown({
+  menuPlacement = 'bottom',
+  onChange,
+  options,
+  placeholder,
+  value,
+}: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [menuLayout, setMenuLayout] = useState({ height: 0, width: 0, x: 0, y: 0 });
   const triggerRef = useRef<View>(null);
   const modalTopOffset = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0;
+  const menuHeight = options.length * 48 + 2;
+  const menuTop = menuPlacement === 'top'
+    ? menuLayout.y + modalTopOffset - menuHeight - 7
+    : menuLayout.y + menuLayout.height + modalTopOffset + 7;
 
   const toggleDropdown = () => {
     if (isOpen) {
@@ -77,7 +88,7 @@ export default function Dropdown({ onChange, options, placeholder, value }: Prop
               styles.menu,
               {
                 left: menuLayout.x,
-                top: menuLayout.y + menuLayout.height + modalTopOffset + 7,
+                top: menuTop,
                 width: menuLayout.width,
               },
             ]}

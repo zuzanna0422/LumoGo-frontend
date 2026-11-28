@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import * as Location from 'expo-location';
 import { useAuth } from '../../../contexts/AuthContext';
+import { useLocationPermission } from '../../../hooks/useLocationPermission';
 import { homeHeaderMock } from '../../../mocks/home';
 import type { HomeHeaderData } from '../../../types/home';
+
+const unavailableLocation = { city: 'Location unavailable', region: '' };
 
 type UseHomeHeaderResult = {
   data: HomeHeaderData;
@@ -12,27 +13,7 @@ type UseHomeHeaderResult = {
 
 export function useHomeHeader(): UseHomeHeaderResult {
   const { user } = useAuth();
-  const [location, setLocation] = useState(homeHeaderMock.location);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    (async () => {
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (status !== 'granted') return;
-
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
-      const [geocode] = await Location.reverseGeocodeAsync(position.coords);
-      if (cancelled || !geocode) return;
-
-      setLocation({
-        city: geocode.city ?? geocode.subregion ?? location.city,
-        region: geocode.region ?? location.region,
-      });
-    })();
-
-    return () => { cancelled = true; };
-  }, []);
+  const { location, isLoading, error } = useLocationPermission();
 
   return {
     data: {
@@ -41,9 +22,11 @@ export function useHomeHeader(): UseHomeHeaderResult {
         ...homeHeaderMock.user,
         firstName: user?.firstName ?? homeHeaderMock.user.firstName,
       },
-      location,
+      location: location?.city
+        ? { city: location.city, region: location.region }
+        : unavailableLocation,
     },
-    isLoading: false,
-    error: null,
+    isLoading,
+    error,
   };
 }

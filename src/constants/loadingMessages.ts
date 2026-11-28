@@ -1,7 +1,7 @@
 export const loadingMessages = [
-  'Lumo zerka za okno...',
-  'Ładujemy pogodowy update...',
-  'Sprawdzamy, co słychać w chmurach...',
-  'Bez stresu, już ładujemy...',
-  'Lumo pyta niebo o plany...',
+  'Lumo is peeking outside...',
+  'Loading the weather update...',
+  'Checking what the clouds are up to...',
+  'Hang tight, almost there...',
+  'Lumo is asking the sky about your plans...',
 ] as const;

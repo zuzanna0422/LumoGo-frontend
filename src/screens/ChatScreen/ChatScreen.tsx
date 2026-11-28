@@ -28,7 +28,11 @@ import { useToast } from '../../contexts/ToastContext';
 import { useGoogleCalendar } from '../../hooks/useGoogleCalendar';
 import { calendarApi } from '../../services/calendarApi';
 import { plansApi } from '../../services/plansApi';
+import { ApiError, errorMessage } from '../../api/client';
+import { getBestWindow } from '../../api/planner';
 import { findAvailableWindow, type AvailableWindow } from '../../utils/calendarAvailability';
+import { LocationBanner } from '../../components/LocationBanner';
+import { useLocationPermission } from '../../hooks/useLocationPermission';
 
 const lumoAvatar = require('../../../assets/images/profile-lumo.png');
 const userAvatar = require('../../../assets/images/profile-woman.png');
@@ -59,7 +63,7 @@ const DAY_OPTIONS = Array.from({ length: 5 }, (_, index) => {
   date.setDate(date.getDate() + index);
 
   return {
-    id: date.toISOString().slice(0, 10),
+    id: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
     label: index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : `In ${index} days`,
     date: date.toLocaleDateString('en-GB', {
       weekday: 'short',
@@ -198,23 +202,38 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { showToast } = useToast();
+  const {
+    status: locationStatus,
+    location,
+    isLoading: isLocationLoading,
+    request: requestLocation,
+    refresh: refreshLocation,
+    openSettings,
+  } = useLocationPermission();
   const { defaultDuration, favoriteActivities, loaded: prefsLoaded } = usePreferences();
+  const singleFavoriteActivityId = favoriteActivities.length === 1
+    && ACTIVITY_OPTIONS.some((option) => option.id === favoriteActivities[0])
+    ? favoriteActivities[0]
+    : null;
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [selectedDuration, setSelectedDuration] = useState(defaultDuration);
-  const [prefsApplied, setPrefsApplied] = useState(false);
 
   useEffect(() => {
-    if (prefsLoaded && !prefsApplied) {
-      setSelectedDuration(defaultDuration);
-      setPrefsApplied(true);
+    if (prefsLoaded) setSelectedDuration(defaultDuration);
+  }, [prefsLoaded, defaultDuration]);
+
+  useEffect(() => {
+    if (prefsLoaded && singleFavoriteActivityId) {
+      setSelectedActivityId(singleFavoriteActivityId);
     }
-  }, [prefsLoaded, defaultDuration, prefsApplied]);
+  }, [prefsLoaded, singleFavoriteActivityId]);
   const [selectedDayId, setSelectedDayId] = useState(DAY_OPTIONS[1].id);
   const [showSuccess, setShowSuccess] = useState(false);
   const [recommendedWindow, setRecommendedWindow] = useState<AvailableWindow | null>(null);
   const [calendarCalculationError, setCalendarCalculationError] = useState<string | null>(null);
   const [calculating, setCalculating] = useState(false);
+  const [savingPlan, setSavingPlan] = useState(false);
   const googleCalendar = useGoogleCalendar();
 
   const sortedActivities = [...ACTIVITY_OPTIONS].sort((a, b) => {
@@ -237,12 +256,27 @@ export default function ChatScreen() {
     setCalendarCalculationError(null);
 
     if (!googleCalendar.connected) {
-      const start = new Date(`${selectedDayId}T12:00:00`);
-      setRecommendedWindow({
-        end: new Date(start.getTime() + selectedDuration * 60_000),
-        start,
-      });
-      setCurrentStep((step) => step + 1);
+      setCalculating(true);
+      try {
+        if (!location) throw new Error('Location is unavailable. Please try again.');
+        const window = await getBestWindow({
+          latitude: location.latitude,
+          longitude: location.longitude,
+          date: selectedDayId,
+          durationMinutes: selectedDuration,
+        });
+        setRecommendedWindow({
+          start: new Date(`${selectedDayId}T${window.start}:00`),
+          end: new Date(`${selectedDayId}T${window.end}:00`),
+        });
+        setCurrentStep((step) => step + 1);
+      } catch (error) {
+        setCalendarCalculationError(
+          error instanceof ApiError && error.status === 422 ? 'No good time left for this day.' : errorMessage(error),
+        );
+      } finally {
+        setCalculating(false);
+      }
       return;
     }
 
@@ -294,8 +328,18 @@ export default function ChatScreen() {
     if (currentStep === TOTAL_STEPS) setShowSuccess(true);
   }, [currentStep]);
 
+  const resetPlanner = useCallback(() => {
+    setShowSuccess(false);
+    setCurrentStep(1);
+    setSelectedActivityId(singleFavoriteActivityId);
+    setSelectedDuration(defaultDuration);
+    setSelectedDayId(DAY_OPTIONS[1].id);
+    setRecommendedWindow(null);
+    setCalendarCalculationError(null);
+  }, [defaultDuration, singleFavoriteActivityId]);
+
   const handleSavePlan = async () => {
-    if (!selectedActivity || !selectedDay || !recommendedWindow || !user) return;
+    if (!selectedActivity || !selectedDay || !recommendedWindow || !user || savingPlan) return;
 
     const planData = {
       activityEmoji: selectedActivity.emoji,
@@ -305,15 +349,48 @@ export default function ChatScreen() {
       endTime: formatClock(recommendedWindow.end),
     };
 
+    setSavingPlan(true);
     try {
-      await plansApi.savePlan({ userId: user.id, ...planData, plannedDate: selectedDayId });
+      const savedPlan = await plansApi.savePlan({ ...planData, plannedDate: selectedDayId });
       showToast('Plan saved!', 'success');
+      resetPlanner();
+      navigation.navigate('Home', { savedPlan });
     } catch {
       showToast('Failed to save plan.', 'error');
+    } finally {
+      setSavingPlan(false);
     }
-
-    navigation.navigate('Home', { savedPlan: planData });
   };
+
+  if (locationStatus !== 'granted' || !location) {
+    return (
+      <SafeAreaView edges={['top']} style={styles.safe}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>{t('chat.header.title')}</Text>
+          <Text style={styles.headerSubtitle}>{t('chat.header.subtitle')}</Text>
+        </View>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: tabBarClearance + CONTENT_BOTTOM_SPACING }}
+          showsVerticalScrollIndicator={false}
+          style={styles.scrollView}
+        >
+          <LocationBanner
+            buttonLabel={locationStatus === 'granted' ? 'Try again' : undefined}
+            message={locationStatus === 'granted'
+              ? isLocationLoading
+                ? 'Finding your location so we can calculate the best weather window.'
+                : "We couldn't determine your location. Check that location services are on and try again."
+              : 'To calculate the best weather window for your activity, enable location access.'}
+            onPress={locationStatus === 'granted'
+              ? refreshLocation
+              : locationStatus === 'denied' ? openSettings : requestLocation}
+            title={locationStatus === 'granted' ? 'Location unavailable' : 'Location access required'}
+            variant="blocking"
+          />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   if (showSuccess) {
     return (
@@ -326,7 +403,7 @@ export default function ChatScreen() {
             <Pressable
               accessibilityLabel="Close"
               accessibilityRole="button"
-              onPress={() => { setShowSuccess(false); setCurrentStep(1); setSelectedActivityId(null); }}
+              onPress={resetPlanner}
               style={({ pressed }) => [styles.closeButton, pressed && styles.nextButtonPressed]}
             >
               <Ionicons color={colors.textMuted} name="close" size={22} />
@@ -365,11 +442,21 @@ export default function ChatScreen() {
             <Pressable
               accessibilityLabel="Save plan and return home"
               accessibilityRole="button"
+              accessibilityState={{ busy: savingPlan, disabled: savingPlan }}
+              disabled={savingPlan}
               onPress={() => void handleSavePlan()}
-              style={({ pressed }) => [styles.resultSecondaryButton, pressed && styles.nextButtonPressed]}
+              style={({ pressed }) => [
+                styles.resultSecondaryButton,
+                pressed && !savingPlan && styles.nextButtonPressed,
+                savingPlan && styles.buttonDisabled,
+              ]}
             >
-              <Ionicons color={colors.textMuted} name="bookmark-outline" size={22} />
-              <Text style={styles.resultSecondaryButtonText}>Save plan</Text>
+              {savingPlan ? (
+                <ActivityIndicator color={colors.textMuted} size="small" />
+              ) : (
+                <Ionicons color={colors.textMuted} name="bookmark-outline" size={22} />
+              )}
+              <Text style={styles.resultSecondaryButtonText}>{savingPlan ? 'Saving…' : 'Save plan'}</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -747,6 +834,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     marginLeft: 6,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
   safe: {
     backgroundColor: colors.backgroundPrimary,

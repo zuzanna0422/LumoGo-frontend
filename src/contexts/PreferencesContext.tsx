@@ -33,7 +33,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     let cancelled = false;
     (async () => {
       try {
-        const prefs = await preferencesApi.get(user.id);
+        const prefs = await preferencesApi.get();
         if (cancelled) return;
         setDefaultDuration(prefs.defaultDuration);
         setFavoriteActivities(
@@ -47,11 +47,11 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     })();
 
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user?.id]);
 
   const save = useCallback(async (duration: number, activities: string[]) => {
     if (!user) return;
-    const prefs = await preferencesApi.update(user.id, {
+    const prefs = await preferencesApi.update({
       defaultDuration: duration,
       favoriteActivities: activities.join(','),
     });

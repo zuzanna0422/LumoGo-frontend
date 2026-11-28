@@ -10,13 +10,32 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import GoogleLogo from '../components/GoogleLogo';
+import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
+import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import type { RootStackParamList } from '../navigation/AppNavigator';
+import { errorMessage } from '../api/client';
 import { colors } from '../theme/colors';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SignUp'>;
 
 export default function SignUpScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { signIn } = useAuth();
+  const { showToast } = useToast();
+  const googleSignIn = useGoogleSignIn();
+
+  const handleGoogleSignIn = async () => {
+    if (googleSignIn.loading) return;
+    try {
+      const result = await googleSignIn.signIn();
+      if (!result) return;
+      await signIn(result);
+      navigation.replace('RegistrationSuccess');
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
+    }
+  };
 
   return (
     <View style={styles.screen}>
@@ -67,12 +86,12 @@ export default function SignUpScreen({ navigation }: Props) {
             <Pressable
               accessibilityLabel="Continue with Google"
               accessibilityRole="button"
-              onPress={() => navigation.replace('Main')}
+              onPress={handleGoogleSignIn}
               style={({ pressed }) => [styles.button, styles.googleButton, pressed && styles.pressed]}
             >
               <View style={styles.googleContent}>
                 <GoogleLogo />
-                <Text style={styles.googleButtonText}>Continue with Google</Text>
+                <Text style={styles.googleButtonText}>{googleSignIn.loading ? 'Signing up...' : 'Continue with Google'}</Text>
               </View>
             </Pressable>
 

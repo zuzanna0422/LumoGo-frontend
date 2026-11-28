@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
@@ -69,9 +70,14 @@ export default function SavedPlansScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(true);
 
   const fetchPlans = useCallback(async () => {
-    if (!user) return;
+    if (!user) {
+      setPlans([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
-      const data = await plansApi.getPlans(user.id);
+      const data = await plansApi.getPlans();
       setPlans(data);
     } catch {
       showToast('Failed to load saved plans.', 'error');
@@ -80,9 +86,11 @@ export default function SavedPlansScreen({ navigation }: Props) {
     }
   }, [user, showToast]);
 
-  useEffect(() => {
-    void fetchPlans();
-  }, [fetchPlans]);
+  useFocusEffect(
+    useCallback(() => {
+      void fetchPlans();
+    }, [fetchPlans]),
+  );
 
   const { upcoming, past } = useMemo(() => {
     const up: SavedPlan[] = [];

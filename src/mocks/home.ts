@@ -8,8 +8,8 @@ export const homeHeaderMock: HomeHeaderData = {
     initials: null,
   },
   location: {
-    city: 'Kraków',
-    region: 'Małopolska',
+    city: 'Krakow',
+    region: 'Lesser Poland',
   },
 };
 

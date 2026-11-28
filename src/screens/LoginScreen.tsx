@@ -4,30 +4,29 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import GoogleLogo from '../components/GoogleLogo';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { useLocationPermission } from '../hooks/useLocationPermission';
 import type { RootStackParamList } from '../navigation/AppNavigator';
+import { errorMessage } from '../api/client';
 import { authApi } from '../services/authApi';
 import { colors } from '../theme/colors';
-
-const doNothing = () => {};
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
 export default function LoginScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { setUser } = useAuth();
+  const { signIn } = useAuth();
   const { showToast } = useToast();
   const { status: locationStatus, request: requestLocation } = useLocationPermission();
   const [email, setEmail] = useState('');
@@ -38,23 +37,43 @@ export default function LoginScreen({ navigation }: Props) {
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const googleSignIn = useGoogleSignIn();
 
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const isPasswordValid = password.length >= 8;
+
+  const handleForgotPassword = () => {
+    showToast('Password recovery is not available yet.', 'info');
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (googleSignIn.loading) return;
+    Keyboard.dismiss();
+    try {
+      const result = await googleSignIn.signIn();
+      if (!result) return;
+      await signIn(result);
+      if (locationStatus !== 'granted') {
+        await requestLocation();
+      }
+      navigation.replace('Main');
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
+    }
+  };
 
   const handleLogin = async () => {
     if (isLoading) return;
     Keyboard.dismiss();
     setIsLoading(true);
     try {
-      const user = await authApi.login(email.trim(), password);
-      setUser(user);
+      await signIn(await authApi.login(email.trim(), password));
       if (locationStatus !== 'granted') {
         await requestLocation();
       }
       navigation.replace('Main');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Login failed. Please try again.', 'error');
+      showToast(errorMessage(error), 'error');
     } finally {
       setIsLoading(false);
     }
@@ -62,10 +81,14 @@ export default function LoginScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.screen}
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={styles.screen}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
         >
           <View style={styles.brandArea}>
             <Pressable
@@ -80,7 +103,7 @@ export default function LoginScreen({ navigation }: Props) {
             <Text style={styles.logo}>LumoGo</Text>
           </View>
 
-          <View style={[styles.card, { paddingBottom: insets.bottom + 12 }]}>
+          <View style={styles.card}>
             <Text style={styles.title}>Welcome back!</Text>
             <Text style={styles.subtitle}>Sign in to continue</Text>
 
@@ -136,24 +159,11 @@ export default function LoginScreen({ navigation }: Props) {
                 {passwordTouched && !isPasswordValid && password.length > 0 && (
                   <Text style={styles.fieldError}>Password must be at least 8 characters.</Text>
                 )}
-                <Pressable accessibilityRole="button" onPress={doNothing} style={styles.forgotButton}>
+                <Pressable accessibilityRole="button" onPress={handleForgotPassword} style={styles.forgotButton}>
                   <Text style={styles.forgotText}>Forgot password?</Text>
                 </Pressable>
               </View>
             </View>
-
-            <Pressable
-              accessibilityRole="button"
-              disabled={isLoading || !isEmailValid || !isPasswordValid}
-              onPress={handleLogin}
-              style={({ pressed }) => [
-                styles.signInButton,
-                (isLoading || !isEmailValid || !isPasswordValid) && styles.signInButtonDisabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.signInText}>{isLoading ? 'Signing in...' : 'Sign in'}</Text>
-            </Pressable>
 
             <View style={styles.separator}>
               <View style={styles.separatorLine} />
@@ -163,15 +173,29 @@ export default function LoginScreen({ navigation }: Props) {
 
             <Pressable
               accessibilityRole="button"
-              onPress={doNothing}
+              onPress={handleGoogleSignIn}
               style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}
             >
               <GoogleLogo />
-              <Text style={styles.googleText}>Continue with Google</Text>
+              <Text style={styles.googleText}>{googleSignIn.loading ? 'Signing in...' : 'Continue with Google'}</Text>
             </Pressable>
           </View>
-        </KeyboardAvoidingView>
-      </TouchableWithoutFeedback>
+        </ScrollView>
+        <View style={[styles.actionDock, { paddingBottom: insets.bottom + 12 }]}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={isLoading || !isEmailValid || !isPasswordValid}
+            onPress={handleLogin}
+            style={({ pressed }) => [
+              styles.signInButton,
+              (isLoading || !isEmailValid || !isPasswordValid) && styles.signInButtonDisabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.signInText}>{isLoading ? 'Signing in...' : 'Sign in'}</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -183,6 +207,9 @@ const styles = StyleSheet.create({
   },
   screen: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
   },
   brandArea: {
     alignItems: 'center',
@@ -210,6 +237,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 31,
     borderTopRightRadius: 31,
     flex: 1,
+    paddingBottom: 24,
     paddingHorizontal: 28,
     paddingTop: 30,
   },
@@ -289,8 +317,14 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     height: 57,
     justifyContent: 'center',
-    marginTop: 24,
     width: '100%',
+  },
+  actionDock: {
+    backgroundColor: colors.backgroundPrimary,
+    borderTopColor: '#ECECEC',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 28,
+    paddingTop: 12,
   },
   signInButtonDisabled: {
     backgroundColor: '#CFCFCF',

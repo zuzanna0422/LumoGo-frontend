@@ -1,4 +1,14 @@
 export const pl = {
+  errors: {
+    network: "Can't reach the server. Check your connection and try again.",
+    generic: 'Something went wrong. Please try again.',
+    EMAIL_TAKEN: 'An account with this email already exists.',
+    INVALID_CREDENTIALS: 'Incorrect email or password.',
+    VALIDATION_ERROR: 'Please check your details and try again.',
+    USER_NOT_FOUND: 'This account no longer exists. Please sign in again.',
+    CURRENT_PASSWORD_INCORRECT: 'Your current password is incorrect.',
+    GOOGLE_AUTH_FAILED: 'Google sign-up failed. Please try again.',
+  },
   home: {
     header: {
       greeting: 'Hi, {{firstName}}!',

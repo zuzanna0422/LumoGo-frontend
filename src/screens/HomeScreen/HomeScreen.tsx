@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,10 +22,18 @@ export default function HomeScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
   const route = useRoute<RouteProp<TabParamList, 'Home'>>();
   const insets = useSafeAreaInsets();
-  const { status: locationStatus, request: requestLocation, openSettings } = useLocationPermission();
+  const {
+    status: locationStatus,
+    location,
+    isLoading: isLocationLoading,
+    error: locationError,
+    request: requestLocation,
+    refresh: refreshLocation,
+    openSettings,
+  } = useLocationPermission();
   const { data: homeHeader } = useHomeHeader();
   const { data: recommendation } = useHomeRecommendation();
-  const { data: conditions } = useHomeConditions();
+  const { data: conditions, isLoading: areConditionsLoading, error: conditionsError } = useHomeConditions();
 
   const tabBarClearance = Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_OFFSET) + TAB_BAR_HEIGHT;
 
@@ -37,9 +45,21 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         style={styles.scrollView}
       >
-        <HomeRecommendation data={recommendation} />
-        {locationStatus === 'granted' ? (
+        {locationStatus === 'granted' && location ? <HomeRecommendation data={recommendation} /> : null}
+        {locationStatus === 'granted' && location && conditions ? (
           <HomeConditionsCard data={conditions} />
+        ) : locationStatus === 'granted' && (isLocationLoading || areConditionsLoading) ? (
+          <View style={styles.statusContainer}>
+            <ActivityIndicator color={colors.primaryDefault} />
+            <Text style={styles.statusText}>Finding your local weather…</Text>
+          </View>
+        ) : locationStatus === 'granted' && (locationError || conditionsError || !location) ? (
+          <LocationBanner
+            buttonLabel="Try again"
+            message="We couldn't determine your location. Check that location services are on and try again."
+            onPress={refreshLocation}
+            title="Location unavailable"
+          />
         ) : (
           <LocationBanner
             message="Allow location access to see current weather conditions in your area."
@@ -68,5 +88,14 @@ const styles = StyleSheet.create({
   content: {
     backgroundColor: colors.homeBackground,
     flexGrow: 1,
+  },
+  statusContainer: {
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 28,
+  },
+  statusText: {
+    color: colors.textMuted,
+    fontSize: 14,
   },
 });

@@ -2,19 +2,19 @@ import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
-  Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Dropdown from '../components/Dropdown';
+import { errorMessage } from '../api/client';
 import { useAuth } from '../contexts/AuthContext';
+import { authApi } from '../services/authApi';
 import { useToast } from '../contexts/ToastContext';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { colors } from '../theme/colors';
@@ -23,7 +23,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'EditProfile'>;
 
 export default function EditProfileScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { user, setUser } = useAuth();
+  const { user, updateUser } = useAuth();
+  const [saving, setSaving] = useState(false);
   const { showToast } = useToast();
 
   const [firstName, setFirstName] = useState(user?.firstName ?? '');
@@ -37,23 +38,30 @@ export default function EditProfileScreen({ navigation }: Props) {
   const hasChanges = firstName.trim() !== (user?.firstName ?? '')
     || gender !== (user?.gender ?? '');
 
-  const handleSave = () => {
-    if (!isFirstNameValid || !user) return;
-    setUser({
-      ...user,
-      firstName: firstName.trim(),
-      gender,
-    });
-    showToast('Profile updated successfully.', 'success');
-    navigation.goBack();
+  const handleSave = async () => {
+    if (!isFirstNameValid || !user || saving) return;
+    setSaving(true);
+    try {
+      const updated = await authApi.updateProfile({ firstName: firstName.trim(), gender: gender || '-' });
+      await updateUser(updated);
+      showToast('Profile updated successfully.', 'success');
+      navigation.goBack();
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
+      setSaving(false);
+    }
   };
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.screen}
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={styles.screen}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
         >
           <View style={styles.header}>
             <Pressable
@@ -69,7 +77,7 @@ export default function EditProfileScreen({ navigation }: Props) {
             <View style={styles.backButton} />
           </View>
 
-          <View style={[styles.form, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.form}>
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Email</Text>
               <TextInput
@@ -110,23 +118,23 @@ export default function EditProfileScreen({ navigation }: Props) {
               />
             </View>
 
-            <View style={styles.spacer} />
-
-            <Pressable
-              accessibilityRole="button"
-              disabled={!hasChanges || !isFirstNameValid}
-              onPress={handleSave}
-              style={({ pressed }) => [
-                styles.saveButton,
-                (!hasChanges || !isFirstNameValid) && styles.saveButtonDisabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.saveButtonText}>Save changes</Text>
-            </Pressable>
           </View>
-        </KeyboardAvoidingView>
-      </TouchableWithoutFeedback>
+        </ScrollView>
+        <View style={[styles.actionDock, { paddingBottom: insets.bottom + 12 }]}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!hasChanges || !isFirstNameValid || saving}
+            onPress={handleSave}
+            style={({ pressed }) => [
+              styles.saveButton,
+              (!hasChanges || !isFirstNameValid) && styles.saveButtonDisabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.saveButtonText}>Save changes</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -138,6 +146,9 @@ const styles = StyleSheet.create({
   },
   screen: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
   },
   header: {
     alignItems: 'center',
@@ -158,8 +169,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   form: {
-    flex: 1,
     gap: 20,
+    paddingBottom: 24,
     paddingHorizontal: 28,
     paddingTop: 12,
   },
@@ -201,8 +212,12 @@ const styles = StyleSheet.create({
     marginLeft: 4,
     marginTop: -2,
   },
-  spacer: {
-    flex: 1,
+  actionDock: {
+    backgroundColor: colors.backgroundPrimary,
+    borderTopColor: '#ECECEC',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 28,
+    paddingTop: 12,
   },
   saveButton: {
     alignItems: 'center',

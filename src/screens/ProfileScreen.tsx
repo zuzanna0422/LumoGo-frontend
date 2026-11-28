@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Location from 'expo-location';
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
+import { authApi } from '../services/authApi';
+import { errorMessage } from '../api/client';
 import { useLocationPermission } from '../hooks/useLocationPermission';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { TAB_BAR_HEIGHT, TAB_BAR_MIN_BOTTOM_OFFSET, type TabParamList } from '../navigation/TabNavigator';
@@ -75,28 +77,26 @@ export default function ProfileScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
   const stackNav = navigation.getParent<NativeStackNavigationProp<RootStackParamList>>();
   const { user, logout } = useAuth();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
-  const [locationLabel, setLocationLabel] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (status !== 'granted') return;
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
-      const [geocode] = await Location.reverseGeocodeAsync(position.coords);
-      if (cancelled || !geocode) return;
-      const city = geocode.city ?? geocode.subregion ?? '';
-      const region = geocode.region ?? '';
-      setLocationLabel([city, region].filter(Boolean).join(', '));
-    })();
-    return () => { cancelled = true; };
-  }, []);
   const [temperatureUnit, setTemperatureUnit] = useState<'C' | 'F'>('C');
   const [weatherAlerts, setWeatherAlerts] = useState(true);
   const [airQualityAlerts, setAirQualityAlerts] = useState(true);
-  const { status: locationStatus, openSettings } = useLocationPermission();
+  const { status: locationStatus, location, openSettings } = useLocationPermission();
+  const locationLabel = location ? [location.city, location.region].filter(Boolean).join(', ') : '';
   const tabBarClearance = Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_OFFSET) + TAB_BAR_HEIGHT;
+
+  const confirmDeleteAccount = () => {
+    Alert.alert('Delete account?', 'Your account, saved plans and preferences will be deleted permanently.', [
+      { style: 'cancel', text: 'Cancel' },
+      {
+        style: 'destructive', text: 'Delete', onPress: async () => {
+          try { await authApi.deleteAccount(); handleLogout(); }
+          catch (error) { showToast(errorMessage(error), 'error'); }
+        },
+      },
+    ]);
+  };
 
   const handleLogout = () => {
     logout();
@@ -179,6 +179,8 @@ export default function ProfileScreen() {
           <SettingsRow icon="shield-checkmark-outline" label="Privacy & terms" onPress={() => stackNav?.navigate('PrivacyTerms')} />
           <View style={styles.divider} />
           <SettingsRow icon="help-circle-outline" label="Help & support" onPress={() => stackNav?.navigate('HelpSupport')} />
+          <View style={styles.divider} />
+          <SettingsRow icon="trash-outline" label="Delete account" onPress={confirmDeleteAccount} />
         </View>
 
         <Pressable

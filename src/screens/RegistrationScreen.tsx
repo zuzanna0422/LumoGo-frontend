@@ -5,25 +5,25 @@ import {
   Animated,
   Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import Dropdown from '../components/Dropdown';
+import { errorMessage } from '../api/client';
 import { authApi } from '../services/authApi';
 import { colors } from '../theme/colors';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Registration'>;
 
 export default function RegistrationScreen({ navigation }: Props) {
-  const { setUser } = useAuth();
+  const { signIn } = useAuth();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<1 | 2>(1);
   const [email, setEmail] = useState('');
@@ -79,16 +79,16 @@ export default function RegistrationScreen({ navigation }: Props) {
     setRegistrationError(undefined);
 
     try {
-      const userData = await authApi.register({
+      const result = await authApi.register({
         email: email.trim().toLowerCase(),
         firstName: firstName.trim(),
         gender: gender ?? '-',
         password,
       });
-      setUser(userData);
+      await signIn(result);
     } catch (error) {
       setRegistrationError(
-        error instanceof Error ? error.message : 'Registration failed. Please try again.',
+        errorMessage(error),
       );
       setIsRegistering(false);
       return;
@@ -152,10 +152,14 @@ export default function RegistrationScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.screen}
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={styles.screen}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
         >
           <View style={styles.header}>
             <Text style={styles.headerTitle}>{step === 1 ? 'Personal info' : 'Security'}</Text>
@@ -195,16 +199,16 @@ export default function RegistrationScreen({ navigation }: Props) {
             </View>
           </Animated.View>
 
-          <View style={[styles.actionDock, { paddingBottom: insets.bottom + 12 }]}>
-            <FormActions
-              actionDisabled={step === 1 ? !canContinue : !canRegister || isRegistering}
-              actionLabel={step === 1 ? 'Continue' : isRegistering ? 'Registering...' : 'Register'}
-              onAction={step === 1 ? showSecurityStep : completeRegistration}
-              onBack={handleBack}
-            />
-          </View>
-        </KeyboardAvoidingView>
-      </TouchableWithoutFeedback>
+        </ScrollView>
+        <View style={[styles.actionDock, { paddingBottom: insets.bottom + 12 }]}>
+          <FormActions
+            actionDisabled={step === 1 ? !canContinue : !canRegister || isRegistering}
+            actionLabel={step === 1 ? 'Continue' : isRegistering ? 'Registering...' : 'Register'}
+            onAction={step === 1 ? showSecurityStep : completeRegistration}
+            onBack={handleBack}
+          />
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -258,6 +262,7 @@ function PersonalInfoStep({
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>Gender</Text>
           <Dropdown
+            menuPlacement="top"
             onChange={onGenderChange}
             options={['Woman', 'Man', 'Other']}
             placeholder="Select gender"
@@ -485,6 +490,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundPrimary,
     flex: 1,
   },
+  scrollContent: {
+    flexGrow: 1,
+  },
   header: {
     alignItems: 'center',
     backgroundColor: colors.accent,
@@ -508,7 +516,6 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   content: {
-    flex: 1,
     paddingHorizontal: 28,
     paddingTop: 28,
   },
@@ -629,6 +636,8 @@ const styles = StyleSheet.create({
   },
   actionDock: {
     backgroundColor: colors.backgroundPrimary,
+    borderTopColor: '#ECECEC',
+    borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 28,
     paddingTop: 12,
   },

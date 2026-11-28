@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LocationBanner } from '../components/LocationBanner';
@@ -36,37 +36,60 @@ function Metric({ color, icon, label, value }: MetricProps) {
 
 export default function WeatherScreen() {
   const insets = useSafeAreaInsets();
-  const { status: locationStatus, request: requestLocation, openSettings } = useLocationPermission();
+  const {
+    status: locationStatus,
+    location,
+    isLoading: isLocationLoading,
+    request: requestLocation,
+    refresh: refreshLocation,
+    openSettings,
+  } = useLocationPermission();
+  const locationLabel = location ? [location.city, location.region].filter(Boolean).join(', ') : '';
   const [selectedDayId, setSelectedDayId] = useState(weatherForecastMock[0].id);
   const selectedDay = weatherForecastMock.find((day) => day.id === selectedDayId) ?? weatherForecastMock[0];
   const tabBarClearance = Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_OFFSET) + TAB_BAR_HEIGHT;
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
-      {locationStatus !== 'granted' && (
-        <LocationBanner
-          message="Allow location access to see the weather forecast for your area."
-          onPress={locationStatus === 'denied' ? openSettings : requestLocation}
-          title="Unlock weather forecast"
-        />
-      )}
       <View style={styles.stickyHeader}>
         <View>
           <Text style={styles.title}>Weather</Text>
-          <View style={styles.locationRow}>
-            <Ionicons color={colors.primaryDefault} name="location-outline" size={16} />
-            <Text style={styles.location}>Kraków, Małopolska</Text>
-          </View>
-        </View>
-        <View style={styles.headerIcon}>
-          <Ionicons color={colors.homeBackground} name="partly-sunny-outline" size={29} />
+          {locationStatus === 'granted' && locationLabel ? (
+            <View style={styles.locationRow}>
+              <Ionicons color={colors.primaryDefault} name="location-outline" size={16} />
+              <Text style={styles.location}>{locationLabel}</Text>
+            </View>
+          ) : null}
         </View>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance + 24 }]}
-        showsVerticalScrollIndicator={false}
-      >
+      {locationStatus === 'granted' && isLocationLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator color={colors.primaryDefault} />
+          <Text style={styles.loadingText}>Finding your location…</Text>
+        </View>
+      ) : locationStatus !== 'granted' || !location ? (
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: tabBarClearance + 24 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <LocationBanner
+            buttonLabel={locationStatus === 'granted' ? 'Try again' : undefined}
+            message={locationStatus === 'granted'
+              ? "We couldn't determine your location. Check that location services are on and try again."
+              : 'To see the weather forecast for your area, enable location access.'}
+            onPress={locationStatus === 'granted'
+              ? refreshLocation
+              : locationStatus === 'denied' ? openSettings : requestLocation}
+            title={locationStatus === 'granted' ? 'Location unavailable' : 'Location access required'}
+            variant="blocking"
+          />
+        </ScrollView>
+      ) : (
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance + 24 }]}
+          showsVerticalScrollIndicator={false}
+        >
         <View accessibilityRole="tablist" style={styles.dayTabs}>
           {weatherForecastMock.map((day) => {
             const selected = day.id === selectedDay.id;
@@ -132,14 +155,16 @@ export default function WeatherScreen() {
             </View>
           ))}
         </ScrollView>
-
-      </ScrollView>
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { backgroundColor: colors.backgroundPrimary, flex: 1 },
+  loadingContainer: { alignItems: 'center', flex: 1, gap: 12, justifyContent: 'center' },
+  loadingText: { color: colors.textMuted, fontSize: 14 },
   content: { paddingHorizontal: 20, paddingTop: 8 },
   stickyHeader: {
     alignItems: 'center',
@@ -154,7 +179,6 @@ const styles = StyleSheet.create({
   title: { color: colors.textPrimary, fontSize: 30, fontWeight: '800', lineHeight: 36 },
   locationRow: { alignItems: 'center', flexDirection: 'row', marginTop: 3 },
   location: { color: colors.textMuted, fontSize: 14, marginLeft: 4 },
-  headerIcon: { alignItems: 'center', backgroundColor: colors.conditionGoodBackground, borderRadius: 25, height: 50, justifyContent: 'center', width: 50 },
   dayTabs: { backgroundColor: colors.homeMetricBackground, borderRadius: 24, flexDirection: 'row', padding: 5 },
   dayTab: { alignItems: 'center', borderRadius: 20, flex: 1, paddingVertical: 9 },
   dayTabSelected: { backgroundColor: colors.backgroundPrimary, elevation: 2, shadowColor: colors.textPrimary, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3 },
