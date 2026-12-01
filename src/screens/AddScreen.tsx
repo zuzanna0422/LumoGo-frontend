@@ -1,179 +1,122 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { TAB_BAR_HEIGHT, TAB_BAR_MIN_BOTTOM_OFFSET } from '../navigation/TabNavigator';
+import { TAB_BAR_HEIGHT, TAB_BAR_MIN_BOTTOM_OFFSET, type TabParamList } from '../navigation/TabNavigator';
+import { activitiesApi } from '../services/activitiesApi';
+import { useToast } from '../contexts/ToastContext';
+import { errorMessage } from '../api/client';
 import { colors } from '../theme/colors';
 
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const lumoImage = require('../../assets/icons/lumo-success.png');
-
-const activities = [
-  { emoji: '🚶', id: 'walking', label: 'Walking' },
-  { emoji: '🏃', id: 'running', label: 'Running' },
-  { emoji: '🚴', id: 'cycling', label: 'Cycling' },
-  { emoji: '🌱', id: 'gardening', label: 'Gardening' },
-  { emoji: '🐕', id: 'dogWalk', label: 'Dog walk' },
-  { emoji: '✨', id: 'other', label: 'Other' },
-] as const;
-
+const activities: Array<{ id: string; label: string; icon: IconName }> = [
+  { id: 'walking', label: 'Walking', icon: 'walk-outline' },
+  { id: 'running', label: 'Running', icon: 'fitness-outline' },
+  { id: 'cycling', label: 'Cycling', icon: 'bicycle-outline' },
+  { id: 'gardening', label: 'Gardening', icon: 'leaf-outline' },
+  { id: 'dogWalk', label: 'Dog walk', icon: 'paw-outline' },
+  { id: 'other', label: 'Other', icon: 'ellipsis-horizontal' },
+];
 const durations = [15, 30, 45, 60] as const;
-const days = ['Today', 'Yesterday'] as const;
-const moods = [
-  { emoji: '🤩', id: 'great', label: 'Great' },
-  { emoji: '🙂', id: 'good', label: 'Good' },
-  { emoji: '😌', id: 'okay', label: 'Okay' },
-] as const;
+type DayOption = 'today' | 'yesterday';
+
+function dateFor(day: DayOption) {
+  const date = new Date();
+  if (day === 'yesterday') date.setDate(date.getDate() - 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
 
 export default function AddScreen() {
+  const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const [activityId, setActivityId] = useState<string | null>(null);
-  const [day, setDay] = useState<(typeof days)[number]>('Today');
+  const [day, setDay] = useState<DayOption>('today');
   const [duration, setDuration] = useState<number>(30);
-  const [moodId, setMoodId] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const selectedActivity = useMemo(() => activities.find((item) => item.id === activityId), [activityId]);
   const tabBarClearance = Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_OFFSET) + TAB_BAR_HEIGHT;
-  const selectedActivity = activities.find((activity) => activity.id === activityId);
 
-  const resetForm = () => {
-    setActivityId(null);
-    setDay('Today');
-    setDuration(30);
-    setMoodId(null);
-    setSaved(false);
+  const handleSave = async () => {
+    if (!selectedActivity || saving) return;
+    setSaving(true);
+    try {
+      const result = await activitiesApi.log({ activityType: selectedActivity.id,
+        activityLabel: selectedActivity.label, durationMinutes: duration, activityDate: dateFor(day) });
+      showToast(result.countedToday
+        ? `Activity logged · ${result.currentStreakDays} day streak`
+        : 'Activity logged for an already active day.', 'success');
+      setActivityId(null); setDay('today'); setDuration(30);
+      navigation.navigate('Home');
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
+    } finally { setSaving(false); }
   };
-
-  if (saved && selectedActivity) {
-    return (
-      <SafeAreaView edges={['top']} style={styles.safe}>
-        <ScrollView
-          contentContainerStyle={[styles.successContent, { paddingBottom: tabBarClearance + 24 }]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.successCard}>
-            <View style={styles.successBadge}>
-              <Ionicons color={colors.backgroundPrimary} name="checkmark" size={30} />
-            </View>
-            <Text style={styles.successTitle}>Activity logged!</Text>
-            <Text style={styles.successSubtitle}>Nice work getting outside.</Text>
-
-            <View style={styles.successSummary}>
-              <Text style={styles.successEmoji}>{selectedActivity.emoji}</Text>
-              <View style={styles.successCopy}>
-                <Text style={styles.successActivity}>{selectedActivity.label}</Text>
-                <Text style={styles.successDetails}>{duration} minutes · {day}</Text>
-              </View>
-            </View>
-
-            <View style={styles.lumoCircle}>
-              <Image resizeMode="contain" source={lumoImage} style={styles.lumoImage} />
-            </View>
-            <Text style={styles.encouragement}>Every active day brings you closer to your next streak.</Text>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={resetForm}
-              style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-            >
-              <Ionicons color={colors.primaryDefault} name="add" size={21} />
-              <Text style={styles.secondaryButtonText}>Log another activity</Text>
-            </Pressable>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance + 24 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.title}>Log activity</Text>
-        <Text style={styles.subtitle}>What did you do outside?</Text>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance + 28 }]} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <View style={styles.headerCopy}>
+            <Text style={styles.title}>Log your activity</Text>
+            <Text style={styles.subtitle}>A little movement keeps your Lumo streak glowing.</Text>
+          </View>
+          <View style={styles.headerIcon}>
+            <Image accessibilityIgnoresInvertColors resizeMode="contain" source={lumoImage} style={styles.headerLumo} />
+          </View>
+        </View>
 
-        <Text style={styles.sectionTitle}>Activity</Text>
-        <View style={styles.activityGrid}>
-          {activities.map((activity) => {
-            const selected = activity.id === activityId;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                key={activity.id}
-                onPress={() => setActivityId(activity.id)}
-                style={({ pressed }) => [styles.activityCard, selected && styles.activityCardSelected, pressed && styles.pressed]}
-              >
-                <Text style={styles.activityEmoji}>{activity.emoji}</Text>
-                <Text style={[styles.activityLabel, selected && styles.selectedText]}>{activity.label}</Text>
-                {selected ? <Ionicons color={colors.homeBackground} name="checkmark-circle" size={19} style={styles.activityCheck} /> : null}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>What did you do?</Text>
+          <View style={styles.activityGrid}>
+            {activities.map((activity) => {
+              const selected = activity.id === activityId;
+              return (
+                <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} key={activity.id}
+                  onPress={() => setActivityId(activity.id)}
+                  style={({ pressed }) => [styles.activityTile, selected && styles.activityTileSelected, pressed && styles.pressed]}>
+                  <View style={[styles.activityIcon, selected && styles.activityIconSelected]}>
+                    <Ionicons color={colors.primaryDefault} name={activity.icon} size={23} />
+                  </View>
+                  <Text numberOfLines={1} style={[styles.activityLabel, selected && styles.activityLabelSelected]}>{activity.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>When?</Text>
+          <View style={styles.segmentedControl}>
+            {(['today', 'yesterday'] as const).map((option) => (
+              <Pressable accessibilityRole="radio" accessibilityState={{ checked: day === option }} key={option}
+                onPress={() => setDay(option)} style={[styles.segment, day === option && styles.segmentSelected]}>
+                <Text style={[styles.segmentText, day === option && styles.segmentTextSelected]}>{option === 'today' ? 'Today' : 'Yesterday'}</Text>
               </Pressable>
-            );
-          })}
-        </View>
+            ))}
+          </View>
 
-        <Text style={styles.sectionTitle}>When?</Text>
-        <View style={styles.segmentedControl}>
-          {days.map((option) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: day === option }}
-              key={option}
-              onPress={() => setDay(option)}
-              style={[styles.segment, day === option && styles.segmentSelected]}
-            >
-              <Text style={[styles.segmentText, day === option && styles.segmentTextSelected]}>{option}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <Text style={styles.sectionTitle}>Duration</Text>
-        <View style={styles.choiceRow}>
-          {durations.map((option) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: duration === option }}
-              key={option}
-              onPress={() => setDuration(option)}
-              style={[styles.choice, duration === option && styles.choiceSelected]}
-            >
-              <Text style={[styles.choiceValue, duration === option && styles.selectedText]}>{option}</Text>
-              <Text style={[styles.choiceUnit, duration === option && styles.selectedText]}>min</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <View style={styles.optionalHeading}>
-          <Text style={styles.sectionTitle}>How did it feel?</Text>
-          <Text style={styles.optional}>Optional</Text>
-        </View>
-        <View style={styles.moodRow}>
-          {moods.map((mood) => {
-            const selected = mood.id === moodId;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                key={mood.id}
-                onPress={() => setMoodId(selected ? null : mood.id)}
-                style={[styles.mood, selected && styles.moodSelected]}
-              >
-                <Text style={styles.moodEmoji}>{mood.emoji}</Text>
-                <Text style={[styles.moodLabel, selected && styles.selectedText]}>{mood.label}</Text>
+          <View style={styles.sectionDivider} />
+          <Text style={styles.sectionTitle}>How long?</Text>
+          <View style={styles.durationRow}>
+            {durations.map((option) => (
+              <Pressable accessibilityRole="radio" accessibilityState={{ checked: duration === option }} key={option}
+                onPress={() => setDuration(option)} style={[styles.duration, duration === option && styles.durationSelected]}>
+                <Text style={[styles.durationValue, duration === option && styles.durationValueSelected]}>{option}</Text>
+                <Text style={[styles.durationUnit, duration === option && styles.durationUnitSelected]}>min</Text>
               </Pressable>
-            );
-          })}
+            ))}
+          </View>
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !activityId }}
-          disabled={!activityId}
-          onPress={() => setSaved(true)}
-          style={({ pressed }) => [styles.logButton, !activityId && styles.logButtonDisabled, pressed && styles.pressed]}
-        >
-          <Ionicons color={activityId ? colors.backgroundPrimary : colors.secondaryDefault} name="checkmark" size={22} />
-          <Text style={[styles.logButtonText, !activityId && styles.logButtonTextDisabled]}>Log activity</Text>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: !selectedActivity || saving }}
+          disabled={!selectedActivity || saving} onPress={handleSave}
+          style={({ pressed }) => [styles.saveButton, (!selectedActivity || saving) && styles.saveButtonDisabled, pressed && styles.pressed]}>
+          <Text style={[styles.saveButtonText, (!selectedActivity || saving) && styles.saveButtonTextDisabled]}>{saving ? 'Saving…' : 'Log activity'}</Text>
+          <Ionicons color={selectedActivity && !saving ? colors.primaryDefault : colors.secondaryDefault} name="arrow-forward" size={20} />
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -181,53 +124,39 @@ export default function AddScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { backgroundColor: colors.backgroundPrimary, flex: 1 },
-  content: { paddingHorizontal: 20, paddingTop: 18 },
-  title: { color: colors.textPrimary, fontSize: 30, fontWeight: '800', lineHeight: 36 },
-  subtitle: { color: colors.textMuted, fontSize: 15, marginTop: 3 },
-  sectionTitle: { color: colors.textPrimary, fontSize: 17, fontWeight: '800', marginBottom: 10, marginTop: 22 },
-  activityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' },
-  activityCard: { alignItems: 'center', backgroundColor: colors.homeMetricBackground, borderColor: 'transparent', borderRadius: 22, borderWidth: 1.5, flexDirection: 'row', height: 62, paddingHorizontal: 14, position: 'relative', width: '48.5%' },
-  activityCardSelected: { backgroundColor: colors.conditionGoodBackground, borderColor: colors.homeBackground },
-  activityEmoji: { fontSize: 22, marginRight: 8 },
-  activityLabel: { color: colors.textMuted, flexShrink: 1, fontSize: 13, fontWeight: '700' },
-  activityCheck: { position: 'absolute', right: 6, top: 6 },
-  selectedText: { color: colors.primaryDefault, fontWeight: '800' },
-  segmentedControl: { backgroundColor: colors.homeMetricBackground, borderRadius: 23, flexDirection: 'row', padding: 4 },
-  segment: { alignItems: 'center', borderRadius: 19, flex: 1, height: 40, justifyContent: 'center' },
-  segmentSelected: { backgroundColor: colors.backgroundPrimary, elevation: 2, shadowColor: colors.textPrimary, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3 },
+  safe: { backgroundColor: colors.homeBackground, flex: 1 },
+  content: { paddingHorizontal: 20, paddingTop: 16 },
+  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18, paddingHorizontal: 4 },
+  headerCopy: { flex: 1, paddingRight: 16 },
+  title: { color: colors.backgroundPrimary, fontSize: 27, fontWeight: '800', letterSpacing: -0.6, lineHeight: 32 },
+  headerIcon: { alignItems: 'center', backgroundColor: colors.backgroundPrimary, borderColor: colors.conditionGoodBorder, borderRadius: 28, borderWidth: 1.5, elevation: 3, height: 56, justifyContent: 'center', overflow: 'hidden', shadowColor: colors.textPrimary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 4, width: 56 },
+  headerLumo: { height: 55, marginTop: 5, width: 55 },
+  subtitle: { color: 'rgba(255, 255, 255, 0.78)', fontSize: 15, fontWeight: '600', lineHeight: 20, marginTop: 4 },
+  card: { backgroundColor: colors.backgroundPrimary, borderRadius: 28, elevation: 5, marginBottom: 14, padding: 18, shadowColor: colors.textPrimary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.16, shadowRadius: 5 },
+  sectionTitle: { color: colors.textPrimary, fontSize: 17, fontWeight: '700', lineHeight: 22, marginBottom: 12 },
+  activityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  activityTile: { alignItems: 'center', backgroundColor: colors.conditionMetricBackground, borderColor: colors.conditionMetricBorder, borderRadius: 20, borderWidth: 1, flexDirection: 'row', minHeight: 58, paddingHorizontal: 10, width: '48%' },
+  activityTileSelected: { backgroundColor: colors.homeBackground, borderColor: colors.homeBackground },
+  activityIcon: { alignItems: 'center', backgroundColor: colors.backgroundPrimary, borderRadius: 16, height: 34, justifyContent: 'center', width: 34 },
+  activityIconSelected: { backgroundColor: colors.backgroundPrimary },
+  activityLabel: { color: colors.textPrimary, flex: 1, fontSize: 13, fontWeight: '600', marginLeft: 8 },
+  activityLabelSelected: { color: colors.backgroundPrimary, fontWeight: '800' },
+  segmentedControl: { backgroundColor: colors.homeMetricBackground, borderRadius: 20, flexDirection: 'row', padding: 4 },
+  segment: { alignItems: 'center', borderRadius: 16, flex: 1, height: 40, justifyContent: 'center' },
+  segmentSelected: { backgroundColor: colors.homeBackground },
   segmentText: { color: colors.textMuted, fontSize: 14, fontWeight: '700' },
-  segmentTextSelected: { color: colors.primaryDefault },
-  choiceRow: { flexDirection: 'row', gap: 8 },
-  choice: { alignItems: 'center', backgroundColor: colors.homeMetricBackground, borderColor: 'transparent', borderRadius: 20, borderWidth: 1, flex: 1, height: 62, justifyContent: 'center' },
-  choiceSelected: { backgroundColor: colors.conditionGoodBackground, borderColor: colors.homeBackground },
-  choiceValue: { color: colors.textPrimary, fontSize: 17, fontWeight: '800' },
-  choiceUnit: { color: colors.textMuted, fontSize: 10, marginTop: 1 },
-  optionalHeading: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' },
-  optional: { color: colors.textDisabled, fontSize: 11 },
-  moodRow: { flexDirection: 'row', gap: 10 },
-  mood: { alignItems: 'center', backgroundColor: colors.homeMetricBackground, borderColor: 'transparent', borderRadius: 20, borderWidth: 1, flex: 1, paddingVertical: 12 },
-  moodSelected: { backgroundColor: colors.conditionGoodBackground, borderColor: colors.conditionGoodBorder },
-  moodEmoji: { fontSize: 24 },
-  moodLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '700', marginTop: 4 },
-  logButton: { alignItems: 'center', backgroundColor: colors.homeBackground, borderRadius: 28, flexDirection: 'row', height: 56, justifyContent: 'center', marginTop: 26 },
-  logButtonDisabled: { backgroundColor: colors.homeMetricBackground },
-  logButtonText: { color: colors.backgroundPrimary, fontSize: 17, fontWeight: '800', marginLeft: 7 },
-  logButtonTextDisabled: { color: colors.secondaryDefault },
+  segmentTextSelected: { color: colors.backgroundPrimary, fontWeight: '800' },
+  sectionDivider: { backgroundColor: colors.homeMetricBackground, height: StyleSheet.hairlineWidth, marginVertical: 18 },
+  durationRow: { flexDirection: 'row', gap: 8 },
+  duration: { alignItems: 'center', borderColor: colors.homeMetricBackground, borderRadius: 18, borderWidth: 1, flex: 1, height: 58, justifyContent: 'center' },
+  durationSelected: { backgroundColor: colors.homeWarmLight, borderColor: colors.homeWarmAccent },
+  durationValue: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
+  durationValueSelected: { color: colors.homeWarmDark },
+  durationUnit: { color: colors.textMuted, fontSize: 10 },
+  durationUnitSelected: { color: colors.homeWarmDark },
+  saveButton: { alignItems: 'center', backgroundColor: colors.backgroundPrimary, borderRadius: 28, elevation: 4, flexDirection: 'row', gap: 8, height: 56, justifyContent: 'center', marginTop: 2, shadowColor: colors.textPrimary, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.14, shadowRadius: 5 },
+  saveButtonDisabled: { backgroundColor: colors.secondaryLight },
+  saveButtonText: { color: colors.primaryDefault, fontSize: 16, fontWeight: '800' },
+  saveButtonTextDisabled: { color: colors.secondaryDefault },
   pressed: { opacity: 0.72 },
-  successContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, paddingTop: 20 },
-  successCard: { alignItems: 'center', backgroundColor: colors.backgroundPrimary, borderColor: colors.conditionGoodBorder, borderRadius: 28, borderWidth: 1, elevation: 4, padding: 24, shadowColor: colors.textPrimary, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 6 },
-  successBadge: { alignItems: 'center', backgroundColor: colors.homeBackground, borderRadius: 27, height: 54, justifyContent: 'center', width: 54 },
-  successTitle: { color: colors.textPrimary, fontSize: 28, fontWeight: '800', marginTop: 16 },
-  successSubtitle: { color: colors.textMuted, fontSize: 15, marginTop: 5 },
-  successSummary: { alignItems: 'center', backgroundColor: colors.conditionGoodBackground, borderRadius: 22, flexDirection: 'row', marginTop: 22, padding: 16, width: '100%' },
-  successEmoji: { fontSize: 34 },
-  successCopy: { marginLeft: 14 },
-  successActivity: { color: colors.textPrimary, fontSize: 18, fontWeight: '800' },
-  successDetails: { color: colors.textMuted, fontSize: 13, marginTop: 3 },
-  lumoCircle: { alignItems: 'center', backgroundColor: colors.homeBackground, borderColor: colors.conditionGoodBorder, borderRadius: 72, borderWidth: 7, height: 144, justifyContent: 'center', marginTop: 22, overflow: 'hidden', width: 144 },
-  lumoImage: { height: 132, marginTop: 10, width: 132 },
-  encouragement: { color: colors.textMuted, fontSize: 13, lineHeight: 18, marginTop: 15, textAlign: 'center' },
-  secondaryButton: { alignItems: 'center', borderColor: colors.conditionGoodBorder, borderRadius: 26, borderWidth: 1.5, flexDirection: 'row', height: 52, justifyContent: 'center', marginTop: 22, width: '100%' },
-  secondaryButtonText: { color: colors.primaryDefault, fontSize: 15, fontWeight: '800', marginLeft: 6 },
 });

@@ -1,13 +1,13 @@
-import React from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LocationBanner } from '../../components/LocationBanner';
 import { useLocationPermission } from '../../hooks/useLocationPermission';
 import { TAB_BAR_HEIGHT, TAB_BAR_MIN_BOTTOM_OFFSET, type TabParamList } from '../../navigation/TabNavigator';
 import { colors } from '../../theme/colors';
-import { HomeConditionsCard } from './components/HomeConditionsCard';
+import { HomeConditionsCard, HomeConditionsLoadingCard } from './components/HomeConditionsCard';
 import { HomeHeader } from './components/HomeHeader';
 import { HomeRecommendation } from './components/HomeRecommendation';
 import { HomePlannerCard } from './components/HomePlannerCard';
@@ -15,12 +15,14 @@ import { HomeSavedPlanCard } from './components/HomeSavedPlanCard';
 import { useHomeConditions } from './hooks/useHomeConditions';
 import { useHomeHeader } from './hooks/useHomeHeader';
 import { useHomeRecommendation } from './hooks/useHomeRecommendation';
+import { plansApi, type SavedPlan } from '../../services/plansApi';
+import { useToast } from '../../contexts/ToastContext';
 
 const CONTENT_BOTTOM_SPACING = 24;
 
 export default function HomeScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
-  const route = useRoute<RouteProp<TabParamList, 'Home'>>();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const {
     status: locationStatus,
@@ -31,11 +33,41 @@ export default function HomeScreen() {
     refresh: refreshLocation,
     openSettings,
   } = useLocationPermission();
-  const { data: homeHeader } = useHomeHeader();
+  const [streakRefreshKey, setStreakRefreshKey] = useState(0);
+  const [homePlan, setHomePlan] = useState<SavedPlan | null>(null);
+  const [submittingPlan, setSubmittingPlan] = useState(false);
+  const { data: homeHeader } = useHomeHeader(streakRefreshKey);
   const { data: recommendation } = useHomeRecommendation();
   const { data: conditions, isLoading: areConditionsLoading, error: conditionsError } = useHomeConditions();
 
   const tabBarClearance = Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_OFFSET) + TAB_BAR_HEIGHT;
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    plansApi.getHomePlan()
+      .then((plan) => { if (active) setHomePlan(plan); })
+      .catch(() => { if (active) setHomePlan(null); });
+    return () => { active = false; };
+  }, []));
+
+  const needsConfirmation = Boolean(homePlan?.plannedDate && new Date(
+    `${homePlan.plannedDate}T${homePlan.endTime}:00`,
+  ).getTime() <= Date.now());
+
+  const handlePlanConfirmation = async (completed: boolean) => {
+    if (!homePlan || submittingPlan) return;
+    setSubmittingPlan(true);
+    try {
+      await plansApi.completePlan(homePlan.id, completed);
+      setHomePlan(null);
+      if (completed) setStreakRefreshKey((key) => key + 1);
+      showToast(completed ? 'Activity logged. Nice work!' : 'Plan marked as not completed.', completed ? 'success' : 'info');
+    } catch {
+      showToast('Could not save your answer. Please try again.', 'error');
+    } finally {
+      setSubmittingPlan(false);
+    }
+  };
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
@@ -49,10 +81,7 @@ export default function HomeScreen() {
         {locationStatus === 'granted' && location && conditions ? (
           <HomeConditionsCard data={conditions} />
         ) : locationStatus === 'granted' && (isLocationLoading || areConditionsLoading) ? (
-          <View style={styles.statusContainer}>
-            <ActivityIndicator color={colors.primaryDefault} />
-            <Text style={styles.statusText}>Finding your local weather…</Text>
-          </View>
+          <HomeConditionsLoadingCard />
         ) : locationStatus === 'granted' && (locationError || conditionsError || !location) ? (
           <LocationBanner
             buttonLabel="Try again"
@@ -67,8 +96,14 @@ export default function HomeScreen() {
             title="Unlock current conditions"
           />
         )}
-        {route.params?.savedPlan ? (
-          <HomeSavedPlanCard plan={route.params.savedPlan} />
+        {homePlan ? (
+          <HomeSavedPlanCard
+            isSubmitting={submittingPlan}
+            needsConfirmation={needsConfirmation}
+            onConfirm={handlePlanConfirmation}
+            plan={homePlan}
+            temperatureLabel={conditions ? `${Math.round(conditions.temperature)}°${conditions.temperatureUnit}` : undefined}
+          />
         ) : (
           <HomePlannerCard onPress={() => navigation.navigate('Chat')} />
         )}
@@ -88,14 +123,5 @@ const styles = StyleSheet.create({
   content: {
     backgroundColor: colors.homeBackground,
     flexGrow: 1,
-  },
-  statusContainer: {
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 28,
-  },
-  statusText: {
-    color: colors.textMuted,
-    fontSize: 14,
   },
 });

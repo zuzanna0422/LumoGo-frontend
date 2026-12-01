@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { t } from '../../../i18n';
 import { colors } from '../../../theme/colors';
@@ -7,6 +7,10 @@ import type { HomeSavedPlanData } from '../../../types/home';
 
 type HomeSavedPlanCardProps = {
   plan: HomeSavedPlanData;
+  temperatureLabel?: string;
+  needsConfirmation: boolean;
+  isSubmitting: boolean;
+  onConfirm: (completed: boolean) => void;
 };
 
 type ConditionProps = {
@@ -32,17 +36,17 @@ function Condition({ icon, iconColor, label, value }: ConditionProps) {
   );
 }
 
-export function HomeSavedPlanCard({ plan }: HomeSavedPlanCardProps) {
+export function HomeSavedPlanCard({ plan, temperatureLabel, needsConfirmation, isSubmitting, onConfirm }: HomeSavedPlanCardProps) {
   return (
     <View
-      accessible
+      accessible={!needsConfirmation}
       accessibilityLabel={`${plan.activityLabel}, ${plan.dateLabel}, ${plan.startTime} to ${plan.endTime}`}
       style={styles.container}
     >
       <View style={styles.header}>
-        <Text style={styles.title}>{t('home.savedPlan.title')}</Text>
+        <Text style={styles.title}>{needsConfirmation ? 'Did you do it?' : t('home.savedPlan.title')}</Text>
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{t('home.savedPlan.status')}</Text>
+          <Text style={styles.badgeText}>{needsConfirmation ? 'Check-in' : t('home.savedPlan.status')}</Text>
         </View>
       </View>
 
@@ -63,7 +67,7 @@ export function HomeSavedPlanCard({ plan }: HomeSavedPlanCardProps) {
         <Condition
           icon="thermometer-outline"
           iconColor={colors.homeWarmAccent}
-          label="18°C"
+          label={temperatureLabel ?? '—'}
           value={t('home.savedPlan.temperature')}
         />
         <Condition
@@ -79,6 +83,27 @@ export function HomeSavedPlanCard({ plan }: HomeSavedPlanCardProps) {
           value={t('home.savedPlan.airQualityValue')}
         />
       </View>
+      {needsConfirmation ? (
+        <View style={styles.actions}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={isSubmitting}
+            onPress={() => onConfirm(false)}
+            style={({ pressed }) => [styles.noButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.noButtonText}>Not this time</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={isSubmitting}
+            onPress={() => onConfirm(true)}
+            style={({ pressed }) => [styles.yesButton, pressed && styles.pressed]}
+          >
+            <Ionicons color={colors.backgroundPrimary} name="checkmark" size={19} />
+            <Text style={styles.yesButtonText}>{isSubmitting ? 'Saving…' : 'Yes, I did'}</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -103,7 +128,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 21,
+    fontSize: 19,
     fontWeight: '700',
     lineHeight: 27,
   },
@@ -134,7 +159,7 @@ const styles = StyleSheet.create({
     width: 64,
   },
   activityEmoji: {
-    fontSize: 32,
+    fontSize: 29,
   },
   planCopy: {
     flex: 1,
@@ -142,7 +167,7 @@ const styles = StyleSheet.create({
   },
   activityLabel: {
     color: colors.textPrimary,
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: '700',
     lineHeight: 24,
   },
@@ -154,7 +179,7 @@ const styles = StyleSheet.create({
   },
   time: {
     color: colors.primaryDefault,
-    fontSize: 25,
+    fontSize: 23,
     fontWeight: '800',
     lineHeight: 31,
     marginTop: 4,
@@ -190,4 +215,10 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 14,
   },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  noButton: { alignItems: 'center', borderColor: colors.conditionCardBorder, borderRadius: 22, borderWidth: 1, flex: 1, height: 46, justifyContent: 'center' },
+  noButtonText: { color: colors.textMuted, fontSize: 14, fontWeight: '700' },
+  yesButton: { alignItems: 'center', backgroundColor: colors.primaryDefault, borderRadius: 22, flex: 1, flexDirection: 'row', gap: 6, height: 46, justifyContent: 'center' },
+  yesButtonText: { color: colors.backgroundPrimary, fontSize: 14, fontWeight: '800' },
+  pressed: { opacity: 0.75 },
 });

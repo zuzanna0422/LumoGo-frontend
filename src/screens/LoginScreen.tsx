@@ -52,7 +52,7 @@ export default function LoginScreen({ navigation }: Props) {
     try {
       const result = await googleSignIn.signIn();
       if (!result) return;
-      await signIn(result);
+      await signIn(await authApi.googleLogin(result.idToken));
       if (locationStatus !== 'granted') {
         await requestLocation();
       }
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: '#0D0D0D',
-    fontSize: 28,
+    fontSize: 25,
     fontWeight: '800',
     textAlign: 'center',
   },
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
   },
   signInText: {
     color: colors.backgroundPrimary,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
   },
   separator: {
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
   },
   googleText: {
     color: '#1F1F1F',
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '500',
   },
   pressed: {

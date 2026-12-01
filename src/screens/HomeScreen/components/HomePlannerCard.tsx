@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 5,
   },
-  title: { color: colors.textPrimary, fontSize: 21, fontWeight: '600', lineHeight: 27 },
+  title: { color: colors.textPrimary, fontSize: 19, fontWeight: '600', lineHeight: 24 },
   description: { color: colors.textMuted, fontSize: 16, lineHeight: 21, marginTop: 6 },
   button: {
     alignItems: 'center', backgroundColor: colors.homeBackground, borderRadius: 28,
@@ -45,6 +45,6 @@ const styles = StyleSheet.create({
   },
   buttonPressed: { opacity: 0.78 },
   buttonText: {
-    color: colors.backgroundPrimary, fontSize: 21, fontWeight: '700', lineHeight: 26, textAlign: 'center',
+    color: colors.backgroundPrimary, fontSize: 19, fontWeight: '700', lineHeight: 24, textAlign: 'center',
   },
 });

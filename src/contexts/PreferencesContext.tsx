@@ -1,12 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { preferencesApi } from '../services/preferencesApi';
+import type { TemperatureUnit } from '../services/preferencesApi';
 
 type PreferencesContextValue = {
   defaultDuration: number;
   favoriteActivities: string[];
   loaded: boolean;
   save: (duration: number, activities: string[]) => Promise<void>;
+  saveTemperatureUnit: (unit: TemperatureUnit) => Promise<void>;
+  temperatureUnit: TemperatureUnit;
 };
 
 const PreferencesContext = createContext<PreferencesContextValue>({
@@ -14,6 +17,8 @@ const PreferencesContext = createContext<PreferencesContextValue>({
   favoriteActivities: [],
   loaded: false,
   save: async () => {},
+  saveTemperatureUnit: async () => {},
+  temperatureUnit: 'CELSIUS',
 });
 
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
@@ -21,11 +26,13 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const [defaultDuration, setDefaultDuration] = useState(30);
   const [favoriteActivities, setFavoriteActivities] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [temperatureUnit, setTemperatureUnit] = useState<TemperatureUnit>('CELSIUS');
 
   useEffect(() => {
     if (!user) {
       setDefaultDuration(30);
       setFavoriteActivities([]);
+      setTemperatureUnit('CELSIUS');
       setLoaded(false);
       return;
     }
@@ -36,6 +43,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         const prefs = await preferencesApi.get();
         if (cancelled) return;
         setDefaultDuration(prefs.defaultDuration);
+        setTemperatureUnit(prefs.temperatureUnit);
         setFavoriteActivities(
           prefs.favoriteActivities ? prefs.favoriteActivities.split(',').filter(Boolean) : [],
         );
@@ -54,15 +62,27 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     const prefs = await preferencesApi.update({
       defaultDuration: duration,
       favoriteActivities: activities.join(','),
+      temperatureUnit,
     });
     setDefaultDuration(prefs.defaultDuration);
+    setTemperatureUnit(prefs.temperatureUnit);
     setFavoriteActivities(
       prefs.favoriteActivities ? prefs.favoriteActivities.split(',').filter(Boolean) : [],
     );
-  }, [user]);
+  }, [temperatureUnit, user]);
+
+  const saveTemperatureUnit = useCallback(async (unit: TemperatureUnit) => {
+    if (!user) return;
+    const prefs = await preferencesApi.update({
+      defaultDuration,
+      favoriteActivities: favoriteActivities.join(','),
+      temperatureUnit: unit,
+    });
+    setTemperatureUnit(prefs.temperatureUnit);
+  }, [defaultDuration, favoriteActivities, user]);
 
   return (
-    <PreferencesContext.Provider value={{ defaultDuration, favoriteActivities, loaded, save }}>
+    <PreferencesContext.Provider value={{ defaultDuration, favoriteActivities, loaded, save, saveTemperatureUnit, temperatureUnit }}>
       {children}
     </PreferencesContext.Provider>
   );

@@ -38,7 +38,7 @@ export function getHomeConditionMetrics(data: HomeConditionsData): HomeCondition
     {
       id: 'temperature',
       labelKey: 'home.conditions.metrics.temperature',
-      value: `${Math.round(data.temperatureCelsius)}°C`,
+      value: `${Math.round(data.temperature)}°${data.temperatureUnit}`,
     },
     {
       id: 'wind',

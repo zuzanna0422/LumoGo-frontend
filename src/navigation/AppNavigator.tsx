@@ -18,7 +18,10 @@ export type RootStackParamList = {
   Loading: undefined;
   Authentication: undefined;
   SignUp: undefined;
-  Registration: undefined;
+  Registration: {
+    initialEmail?: string;
+    initialFirstName?: string;
+  } | undefined;
   RegistrationSuccess: undefined;
   Login: undefined;
   Main: undefined;

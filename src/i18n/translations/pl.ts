@@ -2,7 +2,7 @@ export const pl = {
   errors: {
     network: "Can't reach the server. Check your connection and try again.",
     generic: 'Something went wrong. Please try again.',
-    EMAIL_TAKEN: 'An account with this email already exists.',
+    EMAIL_TAKEN: 'This account already exists. Log in instead.',
     INVALID_CREDENTIALS: 'Incorrect email or password.',
     VALIDATION_ERROR: 'Please check your details and try again.',
     USER_NOT_FOUND: 'This account no longer exists. Please sign in again.',

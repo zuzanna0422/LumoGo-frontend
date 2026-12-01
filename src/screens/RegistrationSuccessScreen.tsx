@@ -57,13 +57,13 @@ const styles = StyleSheet.create({
   },
   title: {
     color: '#4A4A4A',
-    fontSize: 29,
+    fontSize: 26,
     fontWeight: '800',
     textAlign: 'center',
   },
   subtitle: {
     color: '#858585',
-    fontSize: 17,
+    fontSize: 16,
     marginTop: 10,
     textAlign: 'center',
   },
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: colors.backgroundPrimary,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
   },
   pressed: {

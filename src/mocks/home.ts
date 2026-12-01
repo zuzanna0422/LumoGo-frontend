@@ -1,7 +1,7 @@
 import type { HomeConditionsData, HomeHeaderData, HomeRecommendationData } from '../types/home';
 
 export const homeHeaderMock: HomeHeaderData = {
-  currentStreakDays: 4,
+  currentStreakDays: 0,
   user: {
     firstName: 'Kasia',
     avatarUrl: null,
@@ -25,7 +25,8 @@ export const homeRecommendationMock: HomeRecommendationData = {
 export const homeConditionsMock: HomeConditionsData = {
   score: 73,
   maxScore: 100,
-  temperatureCelsius: 19,
+  temperature: 19,
+  temperatureUnit: 'C',
   windSpeedKmh: 12,
   humidityPercent: 61,
   airQualityIndex: 28,

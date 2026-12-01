@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { t, type TranslationKey } from '../../../i18n';
 import { colors } from '../../../theme/colors';
@@ -14,6 +14,9 @@ import {
 type HomeConditionsCardProps = {
   data: HomeConditionsData;
 };
+
+const CARD_HEIGHT = 182;
+const PULSE_DURATION_MS = 850;
 
 const statusLabelKeys: Record<HomeConditionsStatus, TranslationKey> = {
   good: 'home.conditions.status.good',
@@ -126,6 +129,38 @@ export function HomeConditionsCard({ data }: HomeConditionsCardProps) {
   );
 }
 
+export function HomeConditionsLoadingCard() {
+  const opacity = useRef(new Animated.Value(0.55)).current;
+
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          duration: PULSE_DURATION_MS,
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          duration: PULSE_DURATION_MS,
+          toValue: 0.55,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    pulse.start();
+    return () => pulse.stop();
+  }, [opacity]);
+
+  return (
+    <Animated.View
+      accessibilityLabel="Loading current conditions"
+      accessibilityRole="progressbar"
+      style={[styles.container, styles.loadingContainer, { opacity }]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     backgroundColor: colors.backgroundPrimary,
@@ -141,6 +176,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 5,
   },
+  loadingContainer: {
+    height: CARD_HEIGHT,
+  },
   summary: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -155,7 +193,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     lineHeight: 23,
   },

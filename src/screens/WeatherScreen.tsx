@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LocationBanner } from '../components/LocationBanner';
 import { useLocationPermission } from '../hooks/useLocationPermission';
 import { TAB_BAR_HEIGHT, TAB_BAR_MIN_BOTTOM_OFFSET } from '../navigation/TabNavigator';
-import { weatherForecastMock } from '../mocks/weather';
 import { colors } from '../theme/colors';
 import type { WeatherCondition } from '../types/weather';
+import { weatherApi, type ForecastDay } from '../services/weatherApi';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -45,9 +46,33 @@ export default function WeatherScreen() {
     openSettings,
   } = useLocationPermission();
   const locationLabel = location ? [location.city, location.region].filter(Boolean).join(', ') : '';
-  const [selectedDayId, setSelectedDayId] = useState(weatherForecastMock[0].id);
-  const selectedDay = weatherForecastMock.find((day) => day.id === selectedDayId) ?? weatherForecastMock[0];
+  const [forecast, setForecast] = useState<ForecastDay[]>([]);
+  const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
+  const [isForecastLoading, setForecastLoading] = useState(false);
+  const [forecastError, setForecastError] = useState(false);
+  const selectedDay = forecast.find((day) => day.date === selectedDayId) ?? forecast[0];
   const tabBarClearance = Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_OFFSET) + TAB_BAR_HEIGHT;
+
+  useFocusEffect(useCallback(() => {
+    if (locationStatus !== 'granted' || !location) return undefined;
+    let active = true;
+    setForecastLoading(true);
+    setForecastError(false);
+    weatherApi.forecast(location)
+      .then((days) => {
+        if (!active) return;
+        setForecast(days);
+        setSelectedDayId((current) => days.some((day) => day.date === current) ? current : days[0]?.date ?? null);
+      })
+      .catch(() => { if (active) setForecastError(true); })
+      .finally(() => { if (active) setForecastLoading(false); });
+    return () => { active = false; };
+  }, [locationStatus, location]));
+
+  const dayLabel = (date: string, index: number) => index === 0 ? 'Today' : index === 1 ? 'Tomorrow'
+    : new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short' });
+  const shortDate = (date: string) => new Date(`${date}T12:00:00`)
+    .toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
@@ -63,7 +88,7 @@ export default function WeatherScreen() {
         </View>
       </View>
 
-      {locationStatus === 'granted' && isLocationLoading ? (
+      {locationStatus === 'granted' && (isLocationLoading || isForecastLoading) ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator color={colors.primaryDefault} />
           <Text style={styles.loadingText}>Finding your location…</Text>
@@ -85,24 +110,27 @@ export default function WeatherScreen() {
             variant="blocking"
           />
         </ScrollView>
+      ) : forecastError || !selectedDay ? (
+        <LocationBanner buttonLabel="Try again" message="We couldn't load the forecast. Check the server connection and try again."
+          onPress={refreshLocation} title="Forecast unavailable" variant="blocking" />
       ) : (
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance + 24 }]}
           showsVerticalScrollIndicator={false}
         >
         <View accessibilityRole="tablist" style={styles.dayTabs}>
-          {weatherForecastMock.map((day) => {
-            const selected = day.id === selectedDay.id;
+          {forecast.map((day, index) => {
+            const selected = day.date === selectedDay.date;
             return (
               <Pressable
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
-                key={day.id}
-                onPress={() => setSelectedDayId(day.id)}
+                key={day.date}
+                onPress={() => setSelectedDayId(day.date)}
                 style={({ pressed }) => [styles.dayTab, selected && styles.dayTabSelected, pressed && styles.pressed]}
               >
-                <Text style={[styles.dayTabLabel, selected && styles.dayTabLabelSelected]}>{day.tabLabel}</Text>
-                <Text style={[styles.dayTabDate, selected && styles.dayTabDateSelected]}>{day.shortDate}</Text>
+                <Text style={[styles.dayTabLabel, selected && styles.dayTabLabelSelected]}>{dayLabel(day.date, index)}</Text>
+                <Text style={[styles.dayTabDate, selected && styles.dayTabDateSelected]}>{shortDate(day.date)}</Text>
               </Pressable>
             );
           })}
@@ -113,13 +141,13 @@ export default function WeatherScreen() {
             <Ionicons color={colors.homeWarmAccent} name={weatherIcons[selectedDay.condition]} size={72} />
           </View>
           <View style={styles.heroCopy}>
-            <Text style={styles.temperature}>{selectedDay.temperatureCelsius}°</Text>
+            <Text style={styles.temperature}>{Math.round(selectedDay.temperature)}°{selectedDay.temperatureUnit}</Text>
             <Text style={styles.description}>{selectedDay.description}</Text>
-            <Text style={styles.feelsLike}>Feels like {selectedDay.feelsLikeCelsius}°</Text>
+            <Text style={styles.feelsLike}>Feels like {Math.round(selectedDay.feelsLike)}°{selectedDay.temperatureUnit}</Text>
           </View>
           <View style={styles.range}>
-            <Text style={styles.rangeHigh}>H {selectedDay.highCelsius}°</Text>
-            <Text style={styles.rangeLow}>L {selectedDay.lowCelsius}°</Text>
+            <Text style={styles.rangeHigh}>H {Math.round(selectedDay.high)}°</Text>
+            <Text style={styles.rangeLow}>L {Math.round(selectedDay.low)}°</Text>
           </View>
         </View>
 
@@ -129,7 +157,7 @@ export default function WeatherScreen() {
           </View>
           <View style={styles.insightCopy}>
             <Text style={styles.insightTitle}>Lumo’s outlook</Text>
-            <Text style={styles.insightText}>{selectedDay.insight}</Text>
+            <Text style={styles.insightText}>Plan around the driest and most comfortable part of the day.</Text>
           </View>
         </View>
 
@@ -147,7 +175,7 @@ export default function WeatherScreen() {
             <View key={hour.time} style={styles.hourCard}>
               <Text style={styles.hourTime}>{hour.time}</Text>
               <Ionicons color={colors.homeWarmAccent} name={weatherIcons[hour.condition]} size={26} />
-              <Text style={styles.hourTemperature}>{hour.temperatureCelsius}°</Text>
+              <Text style={styles.hourTemperature}>{Math.round(hour.temperature)}°</Text>
               <View style={styles.rainRow}>
                 <Ionicons color="#4FAAE8" name="water" size={10} />
                 <Text style={styles.rainText}>{hour.precipitationPercent}%</Text>
@@ -176,7 +204,7 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     zIndex: 2,
   },
-  title: { color: colors.textPrimary, fontSize: 30, fontWeight: '800', lineHeight: 36 },
+  title: { color: colors.textPrimary, fontSize: 27, fontWeight: '800', lineHeight: 32 },
   locationRow: { alignItems: 'center', flexDirection: 'row', marginTop: 3 },
   location: { color: colors.textMuted, fontSize: 14, marginLeft: 4 },
   dayTabs: { backgroundColor: colors.homeMetricBackground, borderRadius: 24, flexDirection: 'row', padding: 5 },
@@ -201,7 +229,7 @@ const styles = StyleSheet.create({
   insightCopy: { flex: 1, marginLeft: 12 },
   insightTitle: { color: colors.textPrimary, fontSize: 14, fontWeight: '800' },
   insightText: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: 3 },
-  sectionTitle: { color: colors.textPrimary, fontSize: 18, fontWeight: '800', marginBottom: 10, marginTop: 22 },
+  sectionTitle: { color: colors.textPrimary, fontSize: 16, fontWeight: '800', marginBottom: 10, marginTop: 22 },
   metricsCard: { borderColor: colors.homeMetricBackground, borderRadius: 24, borderWidth: 1, flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden' },
   metric: { alignItems: 'center', flexDirection: 'row', minHeight: 68, paddingHorizontal: 12, width: '50%' },
   metricIcon: { alignItems: 'center', borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },

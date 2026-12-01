@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: colors.textPrimary,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
   },
   form: {
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   },
   saveButtonText: {
     color: colors.backgroundPrimary,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
   },
   pressed: {

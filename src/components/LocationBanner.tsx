@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   blockingTitle: {
-    fontSize: 22,
+    fontSize: 20,
     textAlign: 'center',
   },
   blockingSubtitle: {

@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   },
   greeting: {
     color: colors.textPrimary,
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
     lineHeight: 31,
   },

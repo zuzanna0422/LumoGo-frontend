@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: colors.textPrimary,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
   },
   content: {
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.textPrimary,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
   },
   sectionDescription: {
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
   },
   activityEmoji: {
-    fontSize: 20,
+    fontSize: 18,
     marginRight: 8,
   },
   activityLabel: {
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
   },
   saveButtonText: {
     color: colors.backgroundPrimary,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
   },
   pressed: {

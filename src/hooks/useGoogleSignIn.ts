@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Platform } from 'react-native';
-import { googleLogin } from '../api/auth';
-import type { AuthResult } from '../api/auth';
+
+export type GoogleSignInResult = {
+  idToken: string;
+};
 
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
@@ -23,7 +25,7 @@ try {
 export function useGoogleSignIn() {
   const [loading, setLoading] = useState(false);
 
-  const signIn = async (): Promise<AuthResult | null> => {
+  const signIn = async (): Promise<GoogleSignInResult | null> => {
     if (!googleSigninModule) {
       throw new Error('Google Sign-In is not available in this build.');
     }
@@ -42,7 +44,7 @@ export function useGoogleSignIn() {
         throw new Error('Google did not return an ID token.');
       }
 
-      return await googleLogin(idToken);
+      return { idToken };
     } catch (error) {
       if (
         googleSigninModule.isErrorWithCode(error) &&

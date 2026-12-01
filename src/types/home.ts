@@ -26,16 +26,19 @@ export type HomeConditionsStatus = 'poor' | 'moderate' | 'good';
 export type HomeConditionsData = {
   score: number;
   maxScore: number;
-  temperatureCelsius: number;
+  temperature: number;
+  temperatureUnit: 'C' | 'F';
   windSpeedKmh: number;
   humidityPercent: number;
   airQualityIndex: number;
 };
 
 export type HomeSavedPlanData = {
+  id: number;
   activityEmoji: string;
   activityLabel: string;
   dateLabel: string;
   endTime: string;
   startTime: string;
+  plannedDate: string | null;
 };

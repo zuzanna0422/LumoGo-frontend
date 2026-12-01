@@ -13,10 +13,9 @@ import WeatherScreen from '../screens/WeatherScreen';
 import ChatScreen from '../screens/ChatScreen';
 import AddScreen from '../screens/AddScreen';
 import ProfileScreen from '../screens/ProfileScreen';
-import type { HomeSavedPlanData } from '../types/home';
 
 export type TabParamList = {
-  Home: { savedPlan?: HomeSavedPlanData } | undefined;
+  Home: undefined;
   Weather: undefined;
   Add: undefined;
   Chat: undefined;

@@ -351,10 +351,10 @@ export default function ChatScreen() {
 
     setSavingPlan(true);
     try {
-      const savedPlan = await plansApi.savePlan({ ...planData, plannedDate: selectedDayId });
+      await plansApi.savePlan({ ...planData, plannedDate: selectedDayId });
       showToast('Plan saved!', 'success');
       resetPlanner();
-      navigation.navigate('Home', { savedPlan });
+      navigation.navigate('Home');
     } catch {
       showToast('Failed to save plan.', 'error');
     } finally {
@@ -750,7 +750,7 @@ const styles = StyleSheet.create({
   },
   resultTitle: {
     color: colors.textPrimary,
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
     textAlign: 'center',
   },
@@ -778,7 +778,7 @@ const styles = StyleSheet.create({
   },
   resultTime: {
     color: colors.primaryDefault,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
   },
   resultDate: {
@@ -855,7 +855,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: colors.textPrimary,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     textAlign: 'center',
   },
@@ -987,7 +987,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   optionEmoji: {
-    fontSize: 19,
+    fontSize: 17,
     marginRight: 7,
   },
   optionLabel: {
@@ -1092,7 +1092,7 @@ const styles = StyleSheet.create({
   },
   durationTitle: {
     color: colors.textPrimary,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
   },
   durationSubtitle: {
@@ -1332,7 +1332,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     color: colors.textMuted,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
   },
   nextButtonPressed: {
@@ -1343,7 +1343,7 @@ const styles = StyleSheet.create({
   },
   nextButtonText: {
     color: colors.backgroundPrimary,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
   },
   nextButtonTextDisabled: {

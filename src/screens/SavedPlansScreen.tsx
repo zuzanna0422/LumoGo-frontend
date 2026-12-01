@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: colors.textPrimary,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
   },
   listContent: {
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   planEmoji: {
-    fontSize: 28,
+    fontSize: 25,
     marginRight: 12,
   },
   pastText: {
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     color: colors.textPrimary,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
     marginTop: 16,
   },

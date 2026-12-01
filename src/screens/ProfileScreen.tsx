@@ -13,6 +13,8 @@ import { useLocationPermission } from '../hooks/useLocationPermission';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { TAB_BAR_HEIGHT, TAB_BAR_MIN_BOTTOM_OFFSET, type TabParamList } from '../navigation/TabNavigator';
 import { colors } from '../theme/colors';
+import { usePreferences } from '../contexts/PreferencesContext';
+import type { TemperatureUnit } from '../services/preferencesApi';
 
 const profileImage = require('../../assets/images/profile-woman.png');
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -79,12 +81,26 @@ export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
-  const [temperatureUnit, setTemperatureUnit] = useState<'C' | 'F'>('C');
+  const { temperatureUnit, saveTemperatureUnit } = usePreferences();
+  const [savingTemperatureUnit, setSavingTemperatureUnit] = useState(false);
   const [weatherAlerts, setWeatherAlerts] = useState(true);
   const [airQualityAlerts, setAirQualityAlerts] = useState(true);
   const { status: locationStatus, location, openSettings } = useLocationPermission();
   const locationLabel = location ? [location.city, location.region].filter(Boolean).join(', ') : '';
   const tabBarClearance = Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_OFFSET) + TAB_BAR_HEIGHT;
+
+  const handleTemperatureUnit = async (unit: TemperatureUnit) => {
+    if (unit === temperatureUnit || savingTemperatureUnit) return;
+    setSavingTemperatureUnit(true);
+    try {
+      await saveTemperatureUnit(unit);
+      showToast(`Temperature changed to °${unit === 'CELSIUS' ? 'C' : 'F'}.`, 'success');
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
+    } finally {
+      setSavingTemperatureUnit(false);
+    }
+  };
 
   const confirmDeleteAccount = () => {
     Alert.alert('Delete account?', 'Your account, saved plans and preferences will be deleted permanently.', [
@@ -142,15 +158,16 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.rowLabel}>Temperature unit</Text>
             <View style={styles.unitControl}>
-              {(['C', 'F'] as const).map((unit) => (
+              {(['CELSIUS', 'FAHRENHEIT'] as const).map((unit) => (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ selected: temperatureUnit === unit }}
+                  disabled={savingTemperatureUnit}
                   key={unit}
-                  onPress={() => setTemperatureUnit(unit)}
+                  onPress={() => void handleTemperatureUnit(unit)}
                   style={[styles.unitButton, temperatureUnit === unit && styles.unitButtonSelected]}
                 >
-                  <Text style={[styles.unitText, temperatureUnit === unit && styles.unitTextSelected]}>°{unit}</Text>
+                  <Text style={[styles.unitText, temperatureUnit === unit && styles.unitTextSelected]}>°{unit === 'CELSIUS' ? 'C' : 'F'}</Text>
                 </Pressable>
               ))}
             </View>
@@ -201,11 +218,11 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   safe: { backgroundColor: colors.backgroundPrimary, flex: 1 },
   content: { backgroundColor: colors.homeMetricBackground, paddingHorizontal: 20, paddingTop: 18 },
-  title: { color: colors.textPrimary, fontSize: 30, fontWeight: '800', lineHeight: 36, marginBottom: 18 },
+  title: { color: colors.textPrimary, fontSize: 27, fontWeight: '800', lineHeight: 32, marginBottom: 18 },
   profileCard: { alignItems: 'center', backgroundColor: colors.backgroundPrimary, borderRadius: 28, elevation: 3, flexDirection: 'row', padding: 18, shadowColor: colors.textPrimary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 5 },
   avatar: { backgroundColor: colors.conditionGoodBackground, borderColor: colors.conditionGoodBorder, borderRadius: 38, borderWidth: 3, height: 76, width: 76 },
   profileCopy: { flex: 1, marginLeft: 15 },
-  name: { color: colors.textPrimary, fontSize: 22, fontWeight: '800' },
+  name: { color: colors.textPrimary, fontSize: 20, fontWeight: '800' },
   email: { color: colors.textMuted, fontSize: 13, marginTop: 3 },
   locationRow: { alignItems: 'center', flexDirection: 'row', marginTop: 7 },
   location: { color: colors.primaryDefault, fontSize: 12, marginLeft: 3 },

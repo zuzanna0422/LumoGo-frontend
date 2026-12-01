@@ -40,6 +40,27 @@ export async function googleLogin(idToken: string): Promise<AuthResult> {
     method: 'POST', auth: false, body: { idToken },
   }));
 }
+type GoogleRegistrationDto = {
+  existing: boolean;
+  email: string;
+  firstName: string;
+  auth: AuthResponseDto | null;
+};
+export type GoogleRegistrationPreparation =
+  | { existing: true; auth: AuthResult }
+  | { existing: false; profile: { email: string; firstName: string } };
+export async function prepareGoogleRegistration(idToken: string): Promise<GoogleRegistrationPreparation> {
+  const response = await apiRequest<GoogleRegistrationDto>('/api/auth/google/registration-check', {
+    method: 'POST', auth: false, body: { idToken },
+  });
+
+  if (response.existing) {
+    if (!response.auth) throw new Error('Backend did not return an existing Google account session');
+    return { existing: true, auth: toAuthResult(response.auth) };
+  }
+
+  return { existing: false, profile: { email: response.email, firstName: response.firstName } };
+}
 export async function fetchProfile(): Promise<SessionUser> {
   return toSessionUser(await apiRequest<AuthResponseDto>('/api/auth/profile'));
 }

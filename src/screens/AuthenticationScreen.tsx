@@ -66,14 +66,14 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textSecondary,
-    fontSize: 32,
+    fontSize: 29,
     fontWeight: '800',
     letterSpacing: -0.8,
     lineHeight: 36,
   },
   description: {
     color: colors.textMuted,
-    fontSize: 18,
+    fontSize: 16,
     lineHeight: 23,
     marginTop: 10,
   },
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   },
   signUpText: {
     color: colors.backgroundPrimary,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
   },
   logInButton: {
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   },
   logInText: {
     color: colors.textMuted,
-    fontSize: 18,
+    fontSize: 16,
   },
   pressed: {
     opacity: 0.75,

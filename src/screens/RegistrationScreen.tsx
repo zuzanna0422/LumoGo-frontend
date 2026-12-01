@@ -14,20 +14,22 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import Dropdown from '../components/Dropdown';
-import { errorMessage } from '../api/client';
+import { ApiError, errorMessage } from '../api/client';
 import { authApi } from '../services/authApi';
 import { colors } from '../theme/colors';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Registration'>;
 
-export default function RegistrationScreen({ navigation }: Props) {
+export default function RegistrationScreen({ navigation, route }: Props) {
   const { signIn } = useAuth();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<1 | 2>(1);
-  const [email, setEmail] = useState('');
-  const [firstName, setFirstName] = useState('');
+  const [email, setEmail] = useState(route.params?.initialEmail ?? '');
+  const [firstName, setFirstName] = useState(route.params?.initialFirstName ?? '');
   const [gender, setGender] = useState<string>();
   const [password, setPassword] = useState('');
   const [repeatPassword, setRepeatPassword] = useState('');
@@ -87,6 +89,11 @@ export default function RegistrationScreen({ navigation }: Props) {
       });
       await signIn(result);
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'EMAIL_TAKEN') {
+        showToast(errorMessage(error), 'error');
+        navigation.goBack();
+        return;
+      }
       setRegistrationError(
         errorMessage(error),
       );
@@ -501,7 +508,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: colors.backgroundPrimary,
-    fontSize: 30,
+    fontSize: 27,
     fontWeight: '800',
   },
   progressTrack: {
@@ -628,7 +635,7 @@ const styles = StyleSheet.create({
   },
   actionButtonText: {
     color: colors.backgroundPrimary,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
   },
   formActions: {
@@ -652,7 +659,7 @@ const styles = StyleSheet.create({
   },
   backActionButtonText: {
     color: '#2A2A2A',
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
   },
   pressed: {

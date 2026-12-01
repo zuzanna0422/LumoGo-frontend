@@ -13,8 +13,10 @@ import GoogleLogo from '../components/GoogleLogo';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
+import { useLocationPermission } from '../hooks/useLocationPermission';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { errorMessage } from '../api/client';
+import { authApi } from '../services/authApi';
 import { colors } from '../theme/colors';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SignUp'>;
@@ -23,6 +25,7 @@ export default function SignUpScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { signIn } = useAuth();
   const { showToast } = useToast();
+  const { status: locationStatus, request: requestLocation } = useLocationPermission();
   const googleSignIn = useGoogleSignIn();
 
   const handleGoogleSignIn = async () => {
@@ -30,8 +33,17 @@ export default function SignUpScreen({ navigation }: Props) {
     try {
       const result = await googleSignIn.signIn();
       if (!result) return;
-      await signIn(result);
-      navigation.replace('RegistrationSuccess');
+      const preparation = await authApi.prepareGoogleRegistration(result.idToken);
+      if (preparation.existing) {
+        await signIn(preparation.auth);
+        if (locationStatus !== 'granted') await requestLocation();
+        navigation.replace('Main');
+        return;
+      }
+      navigation.navigate('Registration', {
+        initialEmail: preparation.profile.email,
+        initialFirstName: preparation.profile.firstName,
+      });
     } catch (error) {
       showToast(errorMessage(error), 'error');
     }
@@ -159,13 +171,13 @@ const styles = StyleSheet.create({
   },
   title: {
     color: '#0D0D0D',
-    fontSize: 30,
+    fontSize: 27,
     fontWeight: '700',
     textAlign: 'center',
   },
   description: {
     color: '#2A2A2A',
-    fontSize: 18,
+    fontSize: 16,
     lineHeight: 25,
     marginTop: 12,
     textAlign: 'center',
@@ -182,7 +194,7 @@ const styles = StyleSheet.create({
   },
   emailButtonText: {
     color: colors.backgroundPrimary,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
   },
   separator: {
@@ -212,7 +224,7 @@ const styles = StyleSheet.create({
   },
   googleButtonText: {
     color: '#1F1F1F',
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '500',
     lineHeight: 20,
   },
