@@ -16,10 +16,10 @@ type RequestOptions = {
 };
 
 let authToken: string | null = null;
-let onUnauthorized: (() => void) | null = null;
+let onUnauthorized: ((expiredToken: string) => Promise<boolean>) | null = null;
 
 export function setAuthToken(token: string | null) { authToken = token; }
-export function setUnauthorizedHandler(handler: (() => void) | null) { onUnauthorized = handler; }
+export function setUnauthorizedHandler(handler: ((expiredToken: string) => Promise<boolean>) | null) { onUnauthorized = handler; }
 
 function buildUrl(path: string, query?: RequestOptions['query']) {
   const params = Object.entries(query ?? {})
@@ -32,13 +32,14 @@ function buildUrl(path: string, query?: RequestOptions['query']) {
 export async function apiRequest<T>(
   path: string,
   { method = 'GET', body, query, auth = true }: RequestOptions = {},
+  retry = true,
 ): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const sendsToken = auth && authToken !== null;
+  const sentToken = auth ? authToken : null;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (sendsToken) headers.Authorization = `Bearer ${authToken}`;
+  if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
 
   let response: Response;
   try {
@@ -58,7 +59,9 @@ export async function apiRequest<T>(
   const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
   const serverMessage = typeof record?.message === 'string' ? record.message : null;
   const code = typeof record?.code === 'string' ? record.code : null;
-  if (response.status === 401 && sendsToken) onUnauthorized?.();
+  if (response.status === 401 && sentToken && retry && await onUnauthorized?.(sentToken)) {
+    return apiRequest<T>(path, { method, body, query, auth }, false);
+  }
   if (!response.ok || record?.status === 'error') {
     throw new ApiError(serverMessage ?? `HTTP ${response.status}`, response.status, code);
   }

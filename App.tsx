@@ -8,6 +8,13 @@ import { PreferencesProvider } from './src/contexts/PreferencesContext';
 import { ToastProvider } from './src/contexts/ToastContext';
 import { LocationProvider } from './src/contexts/LocationContext';
 import AppNavigator from './src/navigation/AppNavigator';
+import type { RootStackParamList } from './src/navigation/AppNavigator';
+import type { LinkingOptions } from '@react-navigation/native';
+
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['lumogo://'],
+  config: { screens: { ResetPassword: 'reset-password' } },
+};
 
 export default function App() {
   return (
@@ -16,7 +23,7 @@ export default function App() {
         <LocationProvider>
           <SafeAreaProvider>
             <ToastProvider>
-              <NavigationContainer>
+              <NavigationContainer linking={linking}>
                 <AppNavigator />
               </NavigationContainer>
             </ToastProvider>

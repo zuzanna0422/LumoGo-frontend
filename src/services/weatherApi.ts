@@ -25,6 +25,13 @@ export type ForecastDay = {
 };
 
 export const weatherApi = {
+  weekly(coords: { latitude: number; longitude: number }) {
+    return apiRequest<{ forecast: {
+      date: string; minTemperatureC: number; maxTemperatureC: number; minTemperatureF: number; maxTemperatureF: number;
+    }[] }>('/api/weather/forecast/weekly', {
+      query: { lat: coords.latitude, lon: coords.longitude },
+    });
+  },
   forecast(coords: { latitude: number; longitude: number }): Promise<ForecastDay[]> {
     return apiRequest('/api/weather/forecast', {
       query: { lat: coords.latitude, lon: coords.longitude },

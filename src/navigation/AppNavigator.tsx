@@ -13,6 +13,7 @@ import SavedPlansScreen from '../screens/SavedPlansScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import PrivacyTermsScreen from '../screens/PrivacyTermsScreen';
 import HelpSupportScreen from '../screens/HelpSupportScreen';
+import ResetPasswordScreen from '../screens/ResetPasswordScreen';
 
 export type RootStackParamList = {
   Loading: undefined;
@@ -24,6 +25,7 @@ export type RootStackParamList = {
   } | undefined;
   RegistrationSuccess: undefined;
   Login: undefined;
+  ResetPassword: { token?: string } | undefined;
   Main: undefined;
   EditProfile: undefined;
   Preferences: undefined;
@@ -44,6 +46,7 @@ export default function AppNavigator() {
       <Stack.Screen name="Registration" component={RegistrationScreen} />
       <Stack.Screen name="RegistrationSuccess" component={RegistrationSuccessScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
       <Stack.Screen name="Main" component={TabNavigator} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="Preferences" component={PreferencesScreen} />

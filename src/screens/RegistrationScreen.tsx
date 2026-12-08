@@ -152,6 +152,7 @@ export default function RegistrationScreen({ navigation, route }: Props) {
     && /^[\p{L}\p{M}][\p{L}\p{M}' -]*$/u.test(firstName.trim())
     && firstName.trim().replace(/[^\p{L}]/gu, '').length >= 2;
   const canRegister = password.length >= 8
+    && !/\s/u.test(password)
     && /[^\p{L}\p{N}\s]/u.test(password)
     && /\p{Lu}/u.test(password)
     && repeatPassword.length > 0
@@ -299,6 +300,7 @@ function SecurityStep({
   const [passwordInteracted, setPasswordInteracted] = useState(false);
   const [repeatPasswordTouched, setRepeatPasswordTouched] = useState(false);
   const hasMinimumLength = password.length >= 8;
+  const hasNoWhitespace = !/\s/u.test(password);
   const hasSpecialCharacter = /[^\p{L}\p{N}\s]/u.test(password);
   const hasBigLetter = /\p{Lu}/u.test(password);
 
@@ -317,6 +319,7 @@ function SecurityStep({
 
         <View style={styles.requirements}>
           <Requirement active={passwordInteracted} label="Minimum 8 characters" met={hasMinimumLength} />
+          <Requirement active={passwordInteracted} label="No spaces" met={hasNoWhitespace} />
           <Requirement active={passwordInteracted} label="One special character" met={hasSpecialCharacter} />
           <Requirement active={passwordInteracted} label="One big letter" met={hasBigLetter} />
         </View>

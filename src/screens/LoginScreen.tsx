@@ -19,6 +19,7 @@ import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { useLocationPermission } from '../hooks/useLocationPermission';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { errorMessage } from '../api/client';
+import { forgotPassword } from '../api/auth';
 import { authApi } from '../services/authApi';
 import { colors } from '../theme/colors';
 
@@ -42,8 +43,22 @@ export default function LoginScreen({ navigation }: Props) {
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const isPasswordValid = password.length >= 8;
 
-  const handleForgotPassword = () => {
-    showToast('Password recovery is not available yet.', 'info');
+  const [resetPending, setResetPending] = useState(false);
+  const handleForgotPassword = async () => {
+    if (resetPending) return;
+    if (!isEmailValid) {
+      showToast('Enter your email address first.', 'info');
+      return;
+    }
+    setResetPending(true);
+    try {
+      await forgotPassword(email);
+      showToast('If an account exists, we’ll email you a reset link.', 'success');
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
+    } finally {
+      setResetPending(false);
+    }
   };
 
   const handleGoogleSignIn = async () => {
@@ -159,7 +174,7 @@ export default function LoginScreen({ navigation }: Props) {
                 {passwordTouched && !isPasswordValid && password.length > 0 && (
                   <Text style={styles.fieldError}>Password must be at least 8 characters.</Text>
                 )}
-                <Pressable accessibilityRole="button" onPress={handleForgotPassword} style={styles.forgotButton}>
+                <Pressable accessibilityRole="button" disabled={resetPending} onPress={handleForgotPassword} style={styles.forgotButton}>
                   <Text style={styles.forgotText}>Forgot password?</Text>
                 </Pressable>
               </View>

@@ -77,7 +77,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         style={styles.scrollView}
       >
-        {locationStatus === 'granted' && location ? <HomeRecommendation data={recommendation} /> : null}
+        {locationStatus === 'granted' && location && recommendation ? <HomeRecommendation data={recommendation} /> : null}
         {locationStatus === 'granted' && location && conditions ? (
           <HomeConditionsCard data={conditions} />
         ) : locationStatus === 'granted' && (isLocationLoading || areConditionsLoading) ? (

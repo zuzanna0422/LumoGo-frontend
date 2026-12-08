@@ -16,7 +16,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.lumogo.app",
-      "appleTeamId": "95KKH76824"
+      "appleTeamId": "95KKH76824",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "LumoGo uses your location while you use the app to show local weather and suggest times for outdoor activities."
+      }
     },
     "android": {
       "adaptiveIcon": {

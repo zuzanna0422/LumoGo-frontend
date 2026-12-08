@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
+  Linking,
   PanResponder,
   Pressable,
   ScrollView,
@@ -57,6 +58,8 @@ const ACTIVITY_OPTIONS: ActivityOption[] = [
 ];
 
 const DURATION_OPTIONS = [15, 30, 45, 60] as const;
+const MIN_DURATION_MINUTES = 15;
+const MAX_DURATION_MINUTES = 240;
 
 const DAY_OPTIONS = Array.from({ length: 5 }, (_, index) => {
   const date = new Date();
@@ -93,8 +96,8 @@ function formatClock(date: Date) {
 
 function DurationSlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   const [trackWidth, setTrackWidth] = useState(0);
-  const minimum = 15;
-  const maximum = 360;
+  const minimum = MIN_DURATION_MINUTES;
+  const maximum = MAX_DURATION_MINUTES;
   const valueToRatio = (nextValue: number) =>
     Math.max(0, Math.min(1, (nextValue - minimum) / (maximum - minimum)));
   const [dragRatio, setDragRatio] = useState(() => valueToRatio(value));
@@ -362,6 +365,19 @@ export default function ChatScreen() {
     }
   };
 
+  const handleAddToCalendar = async () => {
+    if (!selectedActivity || !recommendedWindow) return;
+    const formatDate = (date: Date) => date.toISOString().replace(/[-:]|\.\d{3}/g, '');
+    try {
+      const { start, end } = recommendedWindow;
+      const title = encodeURIComponent(t(selectedActivity.labelKey));
+      const dates = encodeURIComponent(`${formatDate(start)}/${formatDate(end)}`);
+      await Linking.openURL(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}`);
+    } catch {
+      showToast('Could not open Google Calendar. Please try again.', 'error');
+    }
+  };
+
   if (locationStatus !== 'granted' || !location) {
     return (
       <SafeAreaView edges={['top']} style={styles.safe}>
@@ -433,10 +449,16 @@ export default function ChatScreen() {
 
             <Pressable
               accessibilityRole="button"
-              style={({ pressed }) => [styles.resultPrimaryButton, pressed && styles.nextButtonPressed]}
+              disabled={!selectedActivity || !recommendedWindow}
+              onPress={() => void handleAddToCalendar()}
+              style={({ pressed }) => [
+                styles.resultPrimaryButton,
+                (!selectedActivity || !recommendedWindow) && styles.buttonDisabled,
+                pressed && styles.nextButtonPressed,
+              ]}
             >
               <Ionicons color={colors.backgroundPrimary} name="calendar-outline" size={24} />
-              <Text style={styles.resultPrimaryButtonText}>Add to calendar</Text>
+              <Text style={styles.resultPrimaryButtonText}>Add to Google Calendar</Text>
             </Pressable>
 
             <Pressable
@@ -566,8 +588,8 @@ export default function ChatScreen() {
 
               <DurationSlider onChange={setSelectedDuration} value={selectedDuration} />
               <View style={styles.durationRangeLabels}>
-                <Text style={styles.durationRangeText}>15 min</Text>
-                <Text style={styles.durationRangeText}>6 h</Text>
+                <Text style={styles.durationRangeText}>{formatDuration(MIN_DURATION_MINUTES)}</Text>
+                <Text style={styles.durationRangeText}>{formatDuration(MAX_DURATION_MINUTES)}</Text>
               </View>
 
               <View style={styles.durationOptions}>

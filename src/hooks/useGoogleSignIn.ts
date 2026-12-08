@@ -12,12 +12,6 @@ let googleSigninModule: typeof import('@react-native-google-signin/google-signin
 
 try {
   googleSigninModule = require('@react-native-google-signin/google-signin');
-  if (webClientId && googleSigninModule) {
-    googleSigninModule.GoogleSignin.configure({
-      iosClientId,
-      webClientId,
-    });
-  }
 } catch {
   // Native module not available (e.g. Expo Go)
 }
@@ -32,6 +26,7 @@ export function useGoogleSignIn() {
 
     setLoading(true);
     try {
+      googleSigninModule.GoogleSignin.configure({ iosClientId, webClientId });
       if (Platform.OS === 'android') {
         await googleSigninModule.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       }

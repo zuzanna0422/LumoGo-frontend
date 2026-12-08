@@ -63,26 +63,6 @@ export function HomeSavedPlanCard({ plan, temperatureLabel, needsConfirmation, i
 
       <View style={styles.divider} />
 
-      <View style={styles.conditions}>
-        <Condition
-          icon="thermometer-outline"
-          iconColor={colors.homeWarmAccent}
-          label={temperatureLabel ?? '—'}
-          value={t('home.savedPlan.temperature')}
-        />
-        <Condition
-          icon="leaf-outline"
-          iconColor={colors.conditionMetricAccent}
-          label={t('home.savedPlan.wind')}
-          value={t('home.savedPlan.windValue')}
-        />
-        <Condition
-          icon="sparkles-outline"
-          iconColor={colors.conditionGood}
-          label={t('home.savedPlan.airQuality')}
-          value={t('home.savedPlan.airQualityValue')}
-        />
-      </View>
       {needsConfirmation ? (
         <View style={styles.actions}>
           <Pressable
@@ -103,7 +83,28 @@ export function HomeSavedPlanCard({ plan, temperatureLabel, needsConfirmation, i
             <Text style={styles.yesButtonText}>{isSubmitting ? 'Saving…' : 'Yes, I did'}</Text>
           </Pressable>
         </View>
-      ) : null}
+      ) : (
+        <View style={styles.conditions}>
+          <Condition
+            icon="thermometer-outline"
+            iconColor={colors.homeWarmAccent}
+            label={temperatureLabel ?? '—'}
+            value={t('home.savedPlan.temperature')}
+          />
+          <Condition
+            icon="leaf-outline"
+            iconColor={colors.conditionMetricAccent}
+            label={t('home.savedPlan.wind')}
+            value={t('home.savedPlan.windValue')}
+          />
+          <Condition
+            icon="sparkles-outline"
+            iconColor={colors.conditionGood}
+            label={t('home.savedPlan.airQuality')}
+            value={t('home.savedPlan.airQualityValue')}
+          />
+        </View>
+      )}
     </View>
   );
 }
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 14,
   },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  actions: { flexDirection: 'row', gap: 10 },
   noButton: { alignItems: 'center', borderColor: colors.conditionCardBorder, borderRadius: 22, borderWidth: 1, flex: 1, height: 46, justifyContent: 'center' },
   noButtonText: { color: colors.textMuted, fontSize: 14, fontWeight: '700' },
   yesButton: { alignItems: 'center', backgroundColor: colors.primaryDefault, borderRadius: 22, flex: 1, flexDirection: 'row', gap: 6, height: 46, justifyContent: 'center' },

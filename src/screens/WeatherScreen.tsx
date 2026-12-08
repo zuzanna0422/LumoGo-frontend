@@ -47,6 +47,7 @@ export default function WeatherScreen() {
   } = useLocationPermission();
   const locationLabel = location ? [location.city, location.region].filter(Boolean).join(', ') : '';
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
+  const [weekly, setWeekly] = useState<Awaited<ReturnType<typeof weatherApi.weekly>>['forecast']>([]);
   const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
   const [isForecastLoading, setForecastLoading] = useState(false);
   const [forecastError, setForecastError] = useState(false);
@@ -56,6 +57,10 @@ export default function WeatherScreen() {
   useFocusEffect(useCallback(() => {
     if (locationStatus !== 'granted' || !location) return undefined;
     let active = true;
+    setWeekly([]);
+    weatherApi.weekly(location).then(({ forecast: days }) => {
+      if (active) setWeekly(days);
+    }).catch(() => { if (active) setWeekly([]); });
     setForecastLoading(true);
     setForecastError(false);
     weatherApi.forecast(location)
@@ -73,6 +78,9 @@ export default function WeatherScreen() {
     : new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short' });
   const shortDate = (date: string) => new Date(`${date}T12:00:00`)
     .toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const weeklyTemperature = (celsius: number, fahrenheit: number) => selectedDay?.temperatureUnit === 'F'
+    ? `${Math.round(fahrenheit)}°F`
+    : `${Math.round(celsius)}°C`;
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
@@ -183,6 +191,21 @@ export default function WeatherScreen() {
             </View>
           ))}
         </ScrollView>
+        {weekly.length > 0 && <>
+          <Text style={styles.sectionTitle}>7-day forecast</Text>
+          <View style={styles.metricsCard}>
+            {weekly.map((day) => (
+              <View key={day.date} style={styles.metric}>
+                <View style={styles.metricCopy}>
+                  <Text style={styles.metricLabel}>{shortDate(day.date)}</Text>
+                  <Text style={styles.metricValue}>
+                    {weeklyTemperature(day.minTemperatureC, day.minTemperatureF)} – {weeklyTemperature(day.maxTemperatureC, day.maxTemperatureF)}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </>}
         </ScrollView>
       )}
     </SafeAreaView>

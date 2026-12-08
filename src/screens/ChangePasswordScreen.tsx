@@ -38,7 +38,8 @@ export default function ChangePasswordScreen({ navigation }: Props) {
   const [saving, setSaving] = useState(false);
 
   const isCurrentValid = currentPassword.length >= 8;
-  const isNewValid = newPassword.length >= 8;
+  const hasNoWhitespace = !/\s/u.test(newPassword);
+  const isNewValid = newPassword.length >= 8 && hasNoWhitespace;
   const doPasswordsMatch = newPassword === confirmPassword && confirmPassword.length > 0;
   const isNewDifferent = newPassword !== currentPassword;
 
@@ -152,7 +153,9 @@ export default function ChangePasswordScreen({ navigation }: Props) {
                 </Pressable>
               </View>
               {newTouched && !isNewValid && newPassword.length > 0 && (
-                <Text style={styles.fieldError}>Password must be at least 8 characters.</Text>
+                <Text style={styles.fieldError}>
+                  {hasNoWhitespace ? 'Password must be at least 8 characters.' : 'Password cannot contain spaces.'}
+                </Text>
               )}
               {newTouched && isNewValid && !isNewDifferent && (
                 <Text style={styles.fieldError}>New password must be different from current.</Text>

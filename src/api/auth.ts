@@ -3,12 +3,13 @@ import { apiRequest } from './client';
 type AuthResponseDto = {
   status: 'success' | 'error'; id: number; gender: string | null; message: string;
   email: string; firstName: string; lastName: string | null; interests: string | null; token?: string | null;
+  refreshToken?: string | null;
 };
 
 export type SessionUser = {
   id: number; email: string; gender: string | null; firstName: string; lastName: string | null; interests: string[];
 };
-export type AuthResult = { user: SessionUser; token: string };
+export type AuthResult = { user: SessionUser; token: string; refreshToken?: string };
 
 function toSessionUser(dto: AuthResponseDto): SessionUser {
   return { id: dto.id, email: dto.email, gender: dto.gender ?? null, firstName: dto.firstName,
@@ -16,7 +17,12 @@ function toSessionUser(dto: AuthResponseDto): SessionUser {
 }
 function toAuthResult(dto: AuthResponseDto): AuthResult {
   if (!dto.token) throw new Error('Backend did not return a token');
-  return { user: toSessionUser(dto), token: dto.token };
+  return { user: toSessionUser(dto), token: dto.token, refreshToken: dto.refreshToken ?? undefined };
+}
+export async function refreshSession(refreshToken: string): Promise<AuthResult> {
+  return toAuthResult(await apiRequest<AuthResponseDto>('/api/auth/refresh', {
+    method: 'POST', auth: false, body: { refreshToken },
+  }));
 }
 
 export type RegisterInput = { firstName: string; lastName?: string; email: string; password: string; gender?: string };
@@ -73,4 +79,10 @@ export async function changePassword(currentPassword: string, newPassword: strin
 }
 export async function deleteAccount(): Promise<void> {
   await apiRequest<null>('/api/auth/account', { method: 'DELETE' });
+}
+export async function forgotPassword(email: string): Promise<void> {
+  await apiRequest('/api/auth/forgot-password', { method: 'POST', auth: false, body: { email: email.trim() } });
+}
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  await apiRequest('/api/auth/reset-password', { method: 'POST', auth: false, body: { token, newPassword } });
 }

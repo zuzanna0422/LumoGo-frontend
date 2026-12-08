@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { SessionUser } from '../api/auth';
 
 const KEY = 'lumogo.session.v1';
-export type StoredSession = { token: string; user: SessionUser };
+export type StoredSession = { token: string; user: SessionUser; refreshToken?: string };
 
 export async function loadSession(): Promise<StoredSession | null> {
   try {
