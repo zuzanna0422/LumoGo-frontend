@@ -34,9 +34,9 @@ import { getBestWindow } from '../../api/planner';
 import { findAvailableWindow, type AvailableWindow } from '../../utils/calendarAvailability';
 import { LocationBanner } from '../../components/LocationBanner';
 import { useLocationPermission } from '../../hooks/useLocationPermission';
+import { getProfileAvatar } from '../../utils/profileAvatar';
 
 const lumoAvatar = require('../../../assets/images/profile-lumo.png');
-const userAvatar = require('../../../assets/images/profile-woman.png');
 const travelLumo = require('../../../assets/images/travel-lumo.png');
 
 const TOTAL_STEPS = 4;
@@ -568,7 +568,7 @@ export default function ChatScreen() {
                 </Text>
                 <View style={styles.userBubbleTail} />
               </View>
-              <Image source={userAvatar} style={styles.stepAvatar} />
+              <Image source={getProfileAvatar(user?.gender)} style={styles.stepAvatar} />
             </View>
 
             <View style={styles.messageRow}>

@@ -1,4 +1,6 @@
 import React from 'react';
+import { useAuth } from '../../../contexts/AuthContext';
+import { getProfileAvatar } from '../../../utils/profileAvatar';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { t } from '../../../i18n';
 import { colors } from '../../../theme/colors';
@@ -10,6 +12,7 @@ type HomeHeaderProps = {
 };
 
 export function HomeHeader({ data, onAvatarPress }: HomeHeaderProps) {
+  const { user } = useAuth();
   const locationLabel = [data.location.city, data.location.region].filter(Boolean).join(', ');
   const streakLabel = data.currentStreakDays === 0
     ? 'Start your streak today'
@@ -39,7 +42,7 @@ export function HomeHeader({ data, onAvatarPress }: HomeHeaderProps) {
         >
           <Image
             resizeMode="cover"
-            source={data.user.avatarUrl ? { uri: data.user.avatarUrl } : require('../../../../assets/images/profile-woman.png')}
+            source={data.user.avatarUrl ? { uri: data.user.avatarUrl } : getProfileAvatar(user?.gender)}
             style={styles.avatarImage}
           />
         </Pressable>
@@ -106,12 +109,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.backgroundPrimary,
     borderColor: colors.conditionGoodBorder,
-    borderRadius: 28,
+    borderRadius: 34,
     borderWidth: 3,
-    height: 56,
+    height: 68,
     justifyContent: 'center',
     overflow: 'hidden',
-    width: 56,
+    width: 68,
   },
   avatarImage: {
     height: '100%',

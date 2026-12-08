@@ -193,15 +193,17 @@ export default function WeatherScreen() {
         </ScrollView>
         {weekly.length > 0 && <>
           <Text style={styles.sectionTitle}>7-day forecast</Text>
-          <View style={styles.metricsCard}>
-            {weekly.map((day) => (
-              <View key={day.date} style={styles.metric}>
-                <View style={styles.metricCopy}>
-                  <Text style={styles.metricLabel}>{shortDate(day.date)}</Text>
-                  <Text style={styles.metricValue}>
-                    {weeklyTemperature(day.minTemperatureC, day.minTemperatureF)} – {weeklyTemperature(day.maxTemperatureC, day.maxTemperatureF)}
-                  </Text>
-                </View>
+          <View style={styles.weeklyGrid}>
+            {weekly.map((day, index) => (
+              <View key={day.date} style={[
+                styles.weeklyTile,
+                weekly.length % 2 === 1 && index === weekly.length - 1 && styles.weeklyTileFull,
+              ]}>
+                <Text style={styles.weeklyDate}>{shortDate(day.date)}</Text>
+                <Text style={styles.weeklyRange}>
+                  <Text style={styles.weeklyLow}>{weeklyTemperature(day.minTemperatureC, day.minTemperatureF)}</Text>
+                  {' – '}{weeklyTemperature(day.maxTemperatureC, day.maxTemperatureF)}
+                </Text>
               </View>
             ))}
           </View>
@@ -266,4 +268,20 @@ const styles = StyleSheet.create({
   hourTemperature: { color: colors.textPrimary, fontSize: 16, fontWeight: '800', marginTop: 6 },
   rainRow: { alignItems: 'center', flexDirection: 'row', marginTop: 4 },
   rainText: { color: '#4FAAE8', fontSize: 9, marginLeft: 2 },
+  weeklyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  weeklyTile: {
+    backgroundColor: colors.conditionMetricBackground,
+    borderColor: colors.conditionMetricBorder,
+    borderRadius: 18,
+    borderWidth: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  weeklyTileFull: { flexBasis: '100%' },
+  weeklyDate: { color: colors.secondaryDark, fontSize: 12, fontWeight: '600' },
+  weeklyRange: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
+  weeklyLow: { color: colors.secondaryDark, fontWeight: '600' },
 });

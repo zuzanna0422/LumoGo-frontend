@@ -16,7 +16,7 @@ import { colors } from '../theme/colors';
 import { usePreferences } from '../contexts/PreferencesContext';
 import type { TemperatureUnit } from '../services/preferencesApi';
 
-const profileImage = require('../../assets/images/profile-woman.png');
+import { getProfileAvatar } from '../utils/profileAvatar';
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 type SettingsRowProps = {
@@ -131,7 +131,7 @@ export default function ProfileScreen() {
         <Text style={styles.title}>Profile</Text>
 
         <View style={styles.profileCard}>
-          <Image source={profileImage} style={styles.avatar} />
+          <Image source={getProfileAvatar(user?.gender)} style={styles.avatar} />
           <View style={styles.profileCopy}>
             <Text style={styles.name}>{user?.firstName ?? 'Guest'}</Text>
             <Text style={styles.email}>{user?.email ?? ''}</Text>
